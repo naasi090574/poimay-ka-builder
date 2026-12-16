@@ -37,15 +37,28 @@ body:not(.playmode) #window.editable .toy{pointer-events:auto;touch-action:none;
 .panel input[type=range]{padding:0;accent-color:#087f85}
 #parts .row{margin-bottom:6px;justify-content:space-between}
 #parts button{padding:6px;font-size:12px}
-#claw{transition-timing-function:cubic-bezier(.4,0,.2,1);filter:drop-shadow(0 .18cqw .15cqw #25406344)}
+#parts summary{font-size:14px;color:var(--teal)}
+#rigStack,#parts fieldset{margin:0;padding:0;border:0;min-width:0}
+#parts .row{flex-wrap:wrap;gap:6px}
+#parts .partLayers{margin-top:8px;display:grid;grid-template-columns:1fr 1fr}
+.partValue{display:grid;grid-template-columns:1fr 78px;align-items:center;margin:8px 0;font-size:13px;font-weight:600;gap:4px}
+.partValue input[type=range]{grid-column:1/-1;margin:0}
+#rigPanel input[type=number]{font-size:13px;padding:4px;text-align:right;width:78px;margin:0;color:var(--teal)}
+#rigPanel :is(#railFields,#rigFields) .field{display:grid;grid-template-columns:1fr 78px;align-items:center;gap:4px}
+#rigPanel :is(#railFields,#rigFields) input[type=range]{grid-column:1/-1}
+#rigPanel :is(#railFields,#rigFields) output{display:none}
+#window.layeredCarry{overflow:visible}
+#window.layeredCarry :is(#toys,#decor){overflow:hidden}
+#claw{transition-timing-function:cubic-bezier(.4,0,.2,1);z-index:auto;transform:none}
+#mount,#cord,#pincer{filter:drop-shadow(0 .18cqw .15cqw #25406344)}
 #mount{position:absolute;left:50%;transform:translateX(-50%);top:-.32cqw;width:54%;height:1.55cqw;border:.16cqw solid #394f69;border-radius:.5cqw;background:linear-gradient(#daf8ff,#6d91ae 50%,#405475);box-shadow:inset 0 .25cqw #fff6}
 #mount:after{content:'';position:absolute;inset:29% 26%;background:#ffe27c;border-radius:1cqw}
-#cord{left:50%;transform:translateX(-50%);top:0;width:.38cqw;bottom:0;background:repeating-linear-gradient(130deg,#364964 0 .12cqw,#a4bed4 .13cqw .25cqw)}
+#cord{transform-origin:50% 0;left:50%;transform:translateX(-50%);top:0;width:.38cqw;bottom:0;background:repeating-linear-gradient(130deg,#364964 0 .12cqw,#a4bed4 .13cqw .25cqw)}
 #pincer{position:absolute;bottom:0;width:100%;aspect-ratio:100/72;background:#0000}
-#pincer svg{left:0;display:block}
+#pincer svg{height:100%;left:0;display:block}
 .jaw{transform-origin:37px 29px;transition:transform .19s ease-in-out}
 .closed .jaw{transform:rotate(-30deg)}
-#claw .skin{background:transparent center/contain no-repeat;border:0;box-shadow:none}
+#claw .skin{background:transparent center/100% 100% no-repeat;border:0;box-shadow:none}
 #mount.skin{width:85%;height:2.5cqw}
 #mount.skin:after,#pincer.skin svg{display:none}
 #cord.skin{width:17%;background-size:100% 100%}
@@ -393,6 +406,11 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
 </details>
 
 <div id="parts"></div>
+<fieldset id="rigStack">
+ <label class="field">Порядок слоёв<select id="stackPick"></select></label>
+ <div class="row"><button class="small" id="stackBack">На слой назад</button><button class="small" id="stackForward">На слой вперёд</button></div>
+ <p class="muted" id="stackOrder"></p>
+</fieldset>
 <div id="rigFields"></div>
 <p class="muted">Старт и границы задаются в процентах ширины окна. Для доступности игрушек границы автоматически расширяются до крайних предметов. Глубина определяет точку захвата на самой игрушке.</p>
 <div class="muted" id="limits"></div>
@@ -403,7 +421,7 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
 <div class="wire" id="cord"></div>
 <div id="mount"></div>
 <div id="pincer">
-<svg viewBox="0 0 100 72" aria-hidden="true">
+<svg preserveAspectRatio="none" viewBox="0 0 100 72" aria-hidden="true">
 <defs>
 <linearGradient id="steel"><stop stop-color="#455875"/><stop offset=".23" stop-color="#a7c7dc"/><stop offset=".5" stop-color="#f8ffff"/><stop offset=".8" stop-color="#94b7cc"/><stop offset="1" stop-color="#465b76"/></linearGradient>
 <linearGradient id="shell" x2="0" y2="1"><stop stop-color="#65f4e3"/><stop offset=".45" stop-color="#1cb9bd"/><stop offset="1" stop-color="#057082"/></linearGradient>
@@ -443,6 +461,7 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
  <div id="gameList"></div>
 </dialog>
 <script src="collection.js?v=3"></script>
+<script src="gripper.js?v=1"></script>
 <script>
 'use strict';
 const keys=['left','right','grab','sound','restart','home'];
@@ -475,7 +494,7 @@ function readLook(source={},safe=()=> ''){
 }
 
 const rigSpec={
- size:['Размер клешни',60,145,100],length:['Длина подвеса',25,58,38],
+ size:['Размер захвата',60,145,100],length:['Длина подвеса',25,58,38],
  home:['Стартовая позиция',5,95,45],left:['Левая граница',5,89,12],right:['Правая граница',10,95,78],
  depth:['Глубина опускания на игрушку',10,75,32],
  travel:['Скорость движения',40,250,100],lift:['Скорость спуска и подъёма',40,250,100]
@@ -490,9 +509,9 @@ function readRail(src,safe=()=>''){
  const mode=['image','hidden'].includes(src?.mode)?src.mode:'standard';
  return {...defaults(railSpec,src),img,mode}
 }
-function standardRig(){return {...defaults(rigSpec),rail:readRail()}}
+function standardRig(){return {...defaults(rigSpec),...rigDetails(),rail:readRail()}}
 
-const parts={pincer:'Клешня',mount:'Крепление',cord:'Трос'};
+const parts={mount:'Крепление',cord:'Трос',pincer:'Клешня'};
 const palette=['#ffd86c','#ef8bbc','#88d3ed','#b8e4a0','#c3b3f0'];
 const decorSpec={size:['Размер',1,65,12],angle:['Поворот',-180,180,0],opacity:['Прозрачность',0,100,0],x:['По горизонтали',0,100,50],y:['По вертикали',0,100,50]};
 function defaults(spec,src={}){
@@ -563,7 +582,7 @@ function readEnding(src={},safe=()=> ''){
 }
 function standard(){return {ending:readEnding(),type:typography(),look:readLook(),rig:standardRig(),shared:true,decor:Array.from({length:35},(_,i)=>ball(i))}}
 function readExtras(d,safeimg){
-  const rig=defaults(rigSpec,d.rig);
+  const rig={...defaults(rigSpec,d.rig),...rigDetails(d.rig)};
   rig.rail=readRail(d.rig?.rail,safeimg);
   for(const id in parts)rig[id]=safeimg(d.rig?.[id]);
   rig.right=Math.max(rig.right,rig.left+1);
@@ -641,7 +660,7 @@ if(play&&game.shuffle)shuffle(positionsX);
 items.forEach((it,i)=>Object.assign(it,geometry(it),{x:positionsX[i],y:it.y??76.5}));
 if(!play&&selected!==idx){selected=idx;editor()}
 pickArt=0;renderSet();chooseX(homeX());
-active=slot;$('task').textContent=r.task||'Поймай игрушку';if(r.pos!=='none'){let schema=document.createElement('div');schema.className='schema';let p=['start','middle','end'].indexOf(r.pos);for(let i=0;i<3;i++){let b=document.createElement('span');b.textContent=i===p?r.letter:'';schema.append(b)}$('task').append(schema)}$('progress').textContent=`Раунд ${idx+1} из ${game.rounds.length}`;message(items.some(i=>i.ok)?'':'missing');$('claw').style.height='38%';$('carried').innerHTML='';closeClaw(false);position();drawToys();drawBag();buttons();editText(currentText)}
+active=slot;$('task').textContent=r.task||'Поймай игрушку';if(r.pos!=='none'){let schema=document.createElement('div');schema.className='schema';let p=['start','middle','end'].indexOf(r.pos);for(let i=0;i<3;i++){let b=document.createElement('span');b.textContent=i===p?r.letter:'';schema.append(b)}$('task').append(schema)}$('progress').textContent=`Раунд ${idx+1} из ${game.rounds.length}`;message(items.some(i=>i.ok)?'':'missing');$('claw').style.height='38%';clearCarryLayer();closeClaw(false);position();drawToys();drawBag();buttons();editText(currentText)}
 let active=0,drag=null;
 function clamp(v,min,max){return Math.min(max,Math.max(min,v))}
 function geometry(it){
@@ -1275,7 +1294,7 @@ function restHeight(){
  const space=Math.min(...items.map(it=>{
    const p=layout(it);return p.y-p.h*.25-2-top
  }));
- return Math.max(6,Math.min(Math.max(.22*r.size,r.length-2),space))
+ return Math.max(6,Math.min(suspensionLength(Math.max(.22*r.size,r.length-2)),space))
 }
 function showRail(){
  const a=game.rig.rail,bar=$('rail'),top=mountY();
@@ -1285,7 +1304,7 @@ function showRail(){
  $('railInfo').textContent=a.mode==='image'&&!a.img?'Загрузи PNG, WebP или JPG. До загрузки видна стандартная направляющая.':
    a.mode==='hidden'?'Видны только крепление, трос и клешня.':'Положение можно менять ползунками или перетаскиванием полосы на поле.';
  $('railNotice').textContent=Math.abs(top-a.y-a.offset)>.01?'Крепление ограничено высотой '+(+top.toFixed(1))+'%, чтобы оно оставалось в окне и выше игрушек.':'';
- for(const input of $('railFields').querySelectorAll('input')){
+ for(const input of $('railFields').querySelectorAll('input[type=range]')){
    const k=input.dataset.field;
    input.value=a[k];input.previousElementSibling.value=(+a[k].toFixed(1))+'%';
    input.disabled=a.mode==='hidden'&&['opacity','width','thickness'].includes(k)
@@ -1296,11 +1315,6 @@ function showRail(){
  Object.assign(bar.style,{left:a.x+'%',top:a.y+'%',width:a.width+'%',height:a.thickness+'%',
    opacity:1-a.opacity/100,backgroundImage:custom?'url("'+a.img+'")':''});
  $('claw').style.top=top+'%';
- // Keep the jaws below the mounting when a short cable has little clearance.
- const width=Math.min(100,Math.max(1,(restHeight()-1)*100/(.14*game.rig.size*windowRatio()*.72)));
- $('pincer').style.width=width+'%';
- $('pincer').style.left=(100-width)/2+'%';
- $('cord').style.bottom=(.14*game.rig.size*width/100*.59*game.look.window.w/100*.58)+'cqw'
 }
 function updateRail(patch){
  if(play||busy)return;
@@ -1313,7 +1327,7 @@ function updateRail(patch){
  el.style.transitionProperty='';changed()
 }
 sliders('railFields',railSpec,(key,v)=>updateRail({[key]:v}));
-for(const input of $('railFields').querySelectorAll('input')){
+for(const input of $('railFields').querySelectorAll('input[type=range]')){
  if(['x','y','offset','thickness'].includes(input.dataset.field))input.step='.1'
 }
 $('railMode').onchange=e=>updateRail({mode:e.target.value});
@@ -1352,13 +1366,9 @@ function showRig(){
   showFields('rigFields',r);
   el.style.width=14*r.size/100+'%';
   el.style.transitionDuration=travelTime()+'ms,'+liftTime()+'ms';
-  for(const id in parts){
-    $(id).classList.toggle('skin',!!r[id]);
-    $(id).style.backgroundImage=r[id]?'url("'+r[id]+'")':'';
-    $('clear-'+id).disabled=!r[id]
-  }
   showRail();
   el.style.height=restHeight()+'%';
+  styleGripper();syncRigNumbers();
   $('limits').textContent='Ход по горизонтали: '+bounds().map(Math.round).join('–')+'%';
 }
 function position(){
@@ -1366,7 +1376,8 @@ function position(){
   if(!busy)showRig()
 }
 function buttons(){
-  $("railSettings").disabled=busy||play;
+  $("railSettings").disabled=$('rigStack').disabled=busy||play;
+  for(const field of $('parts').querySelectorAll('fieldset'))field.disabled=busy||play;
   if($('alignToyBottom'))$('alignToyBottom').disabled=busy||play;
   syncTools();artMode();guide();renderText();
   $('left').disabled=busy||!step(-1);
@@ -1385,7 +1396,9 @@ function closeClaw(v){$('claw').classList.toggle('closed',v)}
 function resetPosition(){
   chooseX(homeX());position();buttons()
 }
-sliders('rigFields',rigSpec,(key,v)=>{
+const movementSpec={...rigSpec};
+delete movementSpec.length;
+sliders('rigFields',movementSpec,(key,v)=>{
   if(busy)start(selected);
   const r=game.rig;
   r[key]=v;
@@ -1394,22 +1407,9 @@ sliders('rigFields',rigSpec,(key,v)=>{
   r.home=clamp(r.home,r.left,r.right);
   resetPosition();changed()
 });
-for(const [id,title] of Object.entries(parts)){
-  const row=document.createElement('div');
-  row.className='row';
-  row.innerHTML=`<label class="filelabel">↑ ${title}<input type="file" accept="image/*" id="file-${id}"></label><button id="clear-${id}">Сбросить</button>`;
-  $('parts').append(row);
-  $('file-'+id).onchange=async e=>{
-    const file=e.target.files[0],r=game.rig;
-    e.target.value='';
-    if(!file)return;
-    try{
-      r[id]=await readImage(file,480);
-      if(r===game.rig){if(busy)start(selected);showRig();changed()}
-    }catch{status('Не удалось загрузить изображение захвата')}
-  };
-  $('clear-'+id).onclick=()=>{if(busy)start(selected);game.rig[id]='';showRig();changed()}
-}
+partControls();addRigNumbers();
+const rigObserver=new ResizeObserver(paintGripper);
+rigObserver.observe($('claw'));rigObserver.observe($('toys'));
 $('resetRig').onclick=()=>{
   if(busy)start(selected);
   game.rig=standardRig();game.speed=1;
@@ -1426,8 +1426,9 @@ async function grab(){
   message('');
   const box=$('window').getBoundingClientRect(),at=claw.getBoundingClientRect();
   const windowEl=$('window'),scale=box.width/windowEl.offsetWidth;
-  const distance=at.left+at.width/2-box.left-(windowEl.clientLeft+p.x*windowEl.clientWidth/100)*scale;
-  freeX=null;position();
+  const distance=at.left+at.width/2+tipShift()*windowEl.clientWidth*scale/100-box.left-(windowEl.clientLeft+p.x*windowEl.clientWidth/100)*scale;
+  // Center the shifted jaw on the selected item without changing the saved stops.
+  freeX=null;claw.style.left=(p.x-tipShift())+'%';
   if(Math.abs(distance)>1&&!await wait(travel))return;
   tone(320,.15);
   const angle=it.angle*Math.PI/180;
@@ -1458,16 +1459,19 @@ async function grab(){
     const left=clamp(field.x+x*field.w/100,edgeX*scale,100-edgeX*scale);
     const top=clamp(field.y+y*field.h/100,edgeY*scale,100-edgeY*scale);
     carried.style.transition=ms?'all '+ms+'ms cubic-bezier(.4,0,.2,1)':'none';
-    carried.style.left=left+'%';carried.style.top=top+'%';
+    carried.style.left=(localLayer?(left-field.x)*100/field.w:left)+'%';
+    carried.style.top=(localLayer?(top-field.y)*100/field.h:top)+'%';
     carried.style.transform='translate(-50%,-50%) rotate('+it.angle+'deg) scale('+scale+')'
   }
   carried.style.cssText='width:'+w+'%;height:'+h+'%;font-size:'+toyFont(it)*game.look.machine.scale/100+'cqw';
+  const localLayer=carryLayer();
+  if(localLayer)Object.assign(carried.style,{width:p.w+'%',height:p.h+'%',fontSize:toyFont(it)+'cqw',zIndex:localLayer});
   carried.innerHTML=pic(it);
   place(p.x,p.y,0);carried.getBoundingClientRect();
   claw.style.height=rest+'%';
   place(p.x,top+rest+offset,liftTime());
   if(!await wait(lift))return;
-  claw.style.left=targetX+'%';
+  claw.style.left=(targetX-tipShift())+'%';
   place(targetX,top+rest+offset,travelTime());
   if(!await wait(travel))return;
   claw.style.height=release+'%';
@@ -1477,7 +1481,7 @@ async function grab(){
   if(!await wait(150))return;
   place(targetX,targetY,420,0);
   if(!await wait(450))return;
-  carried.replaceChildren();
+  clearCarryLayer();
   tone(790,.2);
   claw.style.height=restHeight()+'%';
   pendingPrize=it;drawChute();
