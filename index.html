@@ -74,11 +74,10 @@ body:not(.playmode) #window.editable .toy{pointer-events:auto;touch-action:none;
 #total{position:absolute;right:0;top:10%;padding:.4cqw 1cqw;border-radius:3cqw;background:#087f85;color:white;font-size:1.8cqw;font-weight:bold}
 #keyLayer{position:absolute;inset:0;pointer-events:none;z-index:4;height:100%;background:none;padding:0}
 .keyBox{position:absolute;aspect-ratio:1;pointer-events:auto}
-#keyLayer button{width:100%;height:100%;display:grid;place-items:center;transition:scale .12s,filter .15s,opacity .18s;overflow:hidden;position:relative}
+#keyLayer button{width:100%;height:100%;display:grid;place-items:center;transition:scale .12s;filter:none;opacity:1;overflow:hidden;position:relative}
 #keyLayer .utility{font-size:2.5cqw;color:#234457;background:#fffffff0;border:.17cqw solid #c6e8eb;box-shadow:0 .25cqw .45cqw #355d6533}
 #keyLayer button.photo{background:none;border:none;box-shadow:none;color:transparent;font-size:0}
 #keyLayer button:active:not(:disabled){scale:.9}
-#keyLayer button:disabled{filter:grayscale(.85);opacity:.45}
 #keyLayer button.photo[aria-pressed=false]:after{content:'';position:absolute;width:85%;height:.3cqw;background:#cc425d;rotate:-45deg}
 #stage .overlay{z-index:12}
 #stage .flying-prize{z-index:10}
