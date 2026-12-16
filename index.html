@@ -142,6 +142,16 @@ body:not(.playmode) #window.editable .toy{pointer-events:auto;touch-action:none;
 .fontPreview span+span{font-size:23px;margin-top:3px;color:#24354a}
 .fontCard .row{gap:4px;justify-content:space-between}
 .fontCard .small{padding:7px;font-size:12px}
+
+#railSettings{min-width:0;margin:0;padding:0;border:0}
+#railPanel>summary{font-size:14px;color:#087f85}
+#railNotice{margin:6px 0}
+@media(min-width:851px){body:not(.playmode):has(#rigPanel[open] #railPanel[open]) .previewwrap{position:sticky;align-self:start;top:0}}
+#rail{right:auto;transform:translate(-50%,-50%);pointer-events:none}
+#rail.customRail{background-color:transparent;background-repeat:no-repeat;background-size:100% 100%;box-shadow:none;border-radius:0}
+#mount{top:0;transform:translate(-50%,-50%)}
+body:not(.playmode):has(#rigPanel[open] #railPanel[open]) #window.editable #rail{pointer-events:auto;cursor:move;touch-action:none}
+body:not(.playmode):has(#rigPanel[open] #railPanel[open]) #window.editable #rail:after{content:'';position:absolute;inset:-4px 0;outline:1px dashed #087f85}
 </style></head><body><header><div><h1>Поймай-ка! <span style="color:#087f85">✦</span></h1><small>Мастерская логопеда · конструктор автомата</small></div><div class="toolbar"><button id="mode" class="primary">Играть</button><button id="save">Сохранить</button><button id="export">Экспорт игры</button><button id="import">Открыть файл</button><input id="importfile" class="hide" type="file" accept=".json,application/json"><button id="reset">Новая игра</button></div><div class="notice" id="status" role="status">Черновик хранится в этом браузере</div></header><main class="layout"><aside class="panel"><h2>Настройки игры</h2><div id="design"></div><details id="typePanel">
 <summary>Текст и шрифты</summary>
 <label class="field">Надпись<select id="textPick"></select></label>
@@ -181,6 +191,27 @@ body:not(.playmode) #window.editable .toy{pointer-events:auto;touch-action:none;
 </details>
 <details id="rigPanel">
 <summary>Настройки захвата</summary>
+<details id="railPanel">
+<summary>Направляющая захвата</summary>
+<fieldset id="railSettings">
+<label class="field">Вид направляющей
+<select id="railMode">
+<option value="standard">Стандартная направляющая</option>
+<option value="image">Собственное изображение</option>
+<option value="hidden">Скрыть направляющую</option>
+</select></label>
+<div class="row">
+<label class="filelabel"><span id="railUploadText">Загрузить изображение</span><input id="railUpload" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<button id="railDelete" class="small danger">Удалить</button>
+</div>
+<p class="muted" id="railInfo"></p>
+<div id="railFields"></div>
+<p class="muted">Положение задано в процентах игрового окна. Смещение крепления отсчитывается от центра направляющей и действует, даже когда она скрыта.</p>
+<div id="railNotice" class="muted" role="status"></div>
+<button id="railReset" class="small">Вернуть стандартную направляющую</button>
+</fieldset>
+</details>
+
 <div id="parts"></div>
 <div id="rigFields"></div>
 <p class="muted">Старт и границы задаются в процентах ширины окна. Для доступности игрушек границы автоматически расширяются до крайних предметов. Глубина определяет точку захвата на самой игрушке.</p>
@@ -188,7 +219,7 @@ body:not(.playmode) #window.editable .toy{pointer-events:auto;touch-action:none;
 <button class="small" id="resetRig">Стандартный захват</button>
 </details>
 <div id="editor"></div></aside><section class="previewwrap"><div class="previewbar"><h2 id="previewtitle">Предпросмотр игры</h2><div class="row">
-<button id="full" class="small">⛶ На весь экран</button></div></div><div id="stageShell"><div class="stage" id="stage"><div class="controls" id="keyLayer"><button id="sound"><span id="soundIcon"></span></button><button id="restart">↻</button><button id="home">⌂</button></div><div id="typeLayer"></div><div id="guide"><span id="guideName"></span></div><div class="overlay hide" id="welcome"><div class="finish"><h3 id="startTitle"></h3><button class="primary" id="begin">Начать</button></div></div><div class="gameinfo"><div class="task" id="task"></div><div class="progress" id="progress"></div></div><div class="bag" id="basket"><output id="total" hidden></output><div class="bagtitle" id="bagtitle">Мои игрушки</div><div class="bagbody" id="bag"></div></div><div class="machine" id="machine"><div class="marquee" id="marquee">✦ ПОЙМАЙ ИГРУШКУ ✦</div><div class="window" id="window"><div class="rail"></div><div id="decor" aria-hidden="true"></div><div class="dropzone"></div><div id="toys"></div><div class="claw" id="claw">
+<button id="full" class="small">⛶ На весь экран</button></div></div><div id="stageShell"><div class="stage" id="stage"><div class="controls" id="keyLayer"><button id="sound"><span id="soundIcon"></span></button><button id="restart">↻</button><button id="home">⌂</button></div><div id="typeLayer"></div><div id="guide"><span id="guideName"></span></div><div class="overlay hide" id="welcome"><div class="finish"><h3 id="startTitle"></h3><button class="primary" id="begin">Начать</button></div></div><div class="gameinfo"><div class="task" id="task"></div><div class="progress" id="progress"></div></div><div class="bag" id="basket"><output id="total" hidden></output><div class="bagtitle" id="bagtitle">Мои игрушки</div><div class="bagbody" id="bag"></div></div><div class="machine" id="machine"><div class="marquee" id="marquee">✦ ПОЙМАЙ ИГРУШКУ ✦</div><div class="window" id="window"><div class="rail" id="rail"></div><div id="decor" aria-hidden="true"></div><div class="dropzone"></div><div id="toys"></div><div class="claw" id="claw">
 <div class="wire" id="cord"></div>
 <div id="mount"></div>
 <div id="pincer">
@@ -244,6 +275,18 @@ const rigSpec={
  depth:['Глубина опускания на игрушку',10,75,32],
  travel:['Скорость движения',40,250,100],lift:['Скорость спуска и подъёма',40,250,100]
 };
+const railSpec={
+ width:['Ширина',5,100,90],thickness:['Толщина',.5,35,2],
+ x:['Центр по горизонтали',0,100,50],y:['Высота от верхнего края',0,60,4],
+ opacity:['Прозрачность',0,100,0],offset:['Смещение крепления по высоте',-60,60,0]
+};
+function readRail(src,safe=()=>''){
+ const img=safe(src?.img);
+ const mode=['image','hidden'].includes(src?.mode)?src.mode:'standard';
+ return {...defaults(railSpec,src),img,mode}
+}
+function standardRig(){return {...defaults(rigSpec),rail:readRail()}}
+
 const parts={pincer:'Клешня',mount:'Крепление',cord:'Трос'};
 const palette=['#ffd86c','#ef8bbc','#88d3ed','#b8e4a0','#c3b3f0'];
 const decorSpec={size:['Размер',1,65,12],angle:['Поворот',-180,180,0],opacity:['Прозрачность',0,100,0],x:['По горизонтали',0,100,50],y:['По вертикали',0,100,50]};
@@ -302,9 +345,10 @@ function typography(input={},safe=()=> ''){
  const globalFont=input?.globalFont;return {labels,fonts,globalFont:Object.hasOwn(nativeFonts,globalFont)||isFontId(globalFont)?globalFont:'system-ui'}
 }
 
-function standard(){return {type:typography(),look:readLook(),rig:defaults(rigSpec),shared:true,decor:Array.from({length:35},(_,i)=>ball(i))}}
+function standard(){return {type:typography(),look:readLook(),rig:standardRig(),shared:true,decor:Array.from({length:35},(_,i)=>ball(i))}}
 function readExtras(d,safeimg){
   const rig=defaults(rigSpec,d.rig);
+  rig.rail=readRail(d.rig?.rail,safeimg);
   for(const id in parts)rig[id]=safeimg(d.rig?.[id]);
   rig.right=Math.max(rig.right,rig.left+1);
   rig.home=clamp(rig.home,rig.left,rig.right);
@@ -390,7 +434,7 @@ const places=items.map((it,i)=>({x:it.x??defaultX(i),y:it.y??76.5}));
 if(play&&game.shuffle)shuffle(places);
 items.forEach((it,i)=>Object.assign(it,geometry(it),places[i]));
 if(!play&&selected!==idx){selected=idx;editor()}
-pickArt=0;renderSet();chooseX(game.rig.home);
+pickArt=0;renderSet();chooseX(homeX());
 active=slot;$('task').textContent=r.task||'Поймай игрушку';if(r.pos!=='none'){let schema=document.createElement('div');schema.className='schema';let p=['start','middle','end'].indexOf(r.pos);for(let i=0;i<3;i++){let b=document.createElement('span');b.textContent=i===p?r.letter:'';schema.append(b)}$('task').append(schema)}$('progress').textContent=`Раунд ${idx+1} из ${game.rounds.length}`;message(items.some(i=>i.ok)?'':'missing');$('claw').style.height='38%';$('carried').innerHTML='';closeClaw(false);position();drawToys();drawBag();buttons();editText(currentText)}
 let active=0,drag=null;
 function clamp(v,min,max){return Math.min(max,Math.max(min,v))}
@@ -683,7 +727,7 @@ setupObjects();
 
 stageEl.addEventListener('pointerdown',e=>{
  blockClick=false;
- if(play||busy||gesture||e.button!==0||e.target.closest('.toy,.piece,.overlay,.caption'))return;
+ if(play||busy||gesture||e.button!==0||e.target.closest('.toy,.piece,.overlay,.caption,#rail'))return;
  const handle=e.target.closest('#guide');
  let id=handle?focused:e.target.closest('[data-object]')?.dataset.object;
  if(!id){
@@ -903,7 +947,7 @@ let freeX=null;
 const tx=i=>layout(items[i]).x;
 function bounds(){
   const xs=items.map((_,i)=>tx(i));
-  return [Math.min(game.rig.left,...xs),Math.max(game.rig.right,...xs)]
+  return [Math.min(clamp(game.rig.left+railShift(),5,95),...xs),Math.max(clamp(game.rig.right+railShift(),5,95),...xs)]
 }
 function stops(){
   const list=ordered().map(i=>({i,x:tx(i)}));
@@ -919,12 +963,89 @@ function chooseX(x){
   slot=ordered().reduce((a,b)=>Math.abs(tx(b)-x)<Math.abs(tx(a)-x)?b:a);
   freeX=Math.abs(tx(slot)-x)<.05?null:x
 }
-function restHeight(){
-  const r=game.rig;
-  return Math.max(.22*r.size,Math.min(r.length,...items.map(it=>{
-    const p=layout(it);return p.y-p.h*.25-4
-  })))
+function railShift(){return game.rig.rail.x-50}
+function homeX(){return clamp(game.rig.home+railShift(),5,95)}
+// All vertical distances are percentages of the same play window.
+function mountY(){
+ const a=game.rig.rail;
+ const limit=Math.min(...items.map(it=>layout(it).y-10));
+ return clamp(a.y+a.offset,2,limit)
 }
+function restHeight(){
+ const r=game.rig,top=mountY();
+ const space=Math.min(...items.map(it=>{
+   const p=layout(it);return p.y-p.h*.25-2-top
+ }));
+ return Math.max(6,Math.min(Math.max(.22*r.size,r.length-2),space))
+}
+function showRail(){
+ const a=game.rig.rail,bar=$('rail'),top=mountY();
+ $('railMode').value=a.mode;
+ $('railUploadText').textContent=a.img?'Заменить изображение':'Загрузить изображение';
+ $('railDelete').disabled=!a.img;
+ $('railInfo').textContent=a.mode==='image'&&!a.img?'Загрузи PNG, WebP или JPG. До загрузки видна стандартная направляющая.':
+   a.mode==='hidden'?'Видны только крепление, трос и клешня.':'Положение можно менять ползунками или перетаскиванием полосы на поле.';
+ $('railNotice').textContent=Math.abs(top-a.y-a.offset)>.01?'Крепление ограничено высотой '+(+top.toFixed(1))+'%, чтобы оно оставалось в окне и выше игрушек.':'';
+ for(const input of $('railFields').querySelectorAll('input')){
+   const k=input.dataset.field;
+   input.value=a[k];input.previousElementSibling.value=(+a[k].toFixed(1))+'%';
+   input.disabled=a.mode==='hidden'&&['opacity','width','thickness'].includes(k)
+ }
+ const custom=a.mode==='image'&&!!a.img;
+ bar.hidden=a.mode==='hidden';
+ bar.classList.toggle('customRail',custom);
+ Object.assign(bar.style,{left:a.x+'%',top:a.y+'%',width:a.width+'%',height:a.thickness+'%',
+   opacity:1-a.opacity/100,backgroundImage:custom?'url("'+a.img+'")':''});
+ $('claw').style.top=top+'%';
+ // Keep the jaws below the mounting when a short cable has little clearance.
+ const width=Math.min(100,Math.max(1,(restHeight()-1)*100/(.14*game.rig.size*windowRatio()*.72)));
+ $('pincer').style.width=width+'%';
+ $('pincer').style.left=(100-width)/2+'%';
+ $('cord').style.bottom=(.14*game.rig.size*width/100*.59*game.look.window.w/100*.58)+'cqw'
+}
+function updateRail(patch){
+ if(play||busy)return;
+ const prev=railShift(),x=freeX??tx(slot),atStart=Math.abs(x-homeX())<.05;
+ Object.assign(game.rig.rail,patch);
+ if(prev!==railShift())chooseX(atStart?homeX():clamp(x+railShift()-prev,5,95));
+ const el=$('claw');
+ el.style.transitionProperty='none';
+ position();buttons();el.getBoundingClientRect();
+ el.style.transitionProperty='';changed()
+}
+sliders('railFields',railSpec,(key,v)=>updateRail({[key]:v}));
+for(const input of $('railFields').querySelectorAll('input')){
+ if(['x','y','offset','thickness'].includes(input.dataset.field))input.step='.1'
+}
+$('railMode').onchange=e=>updateRail({mode:e.target.value});
+$('railUpload').onchange=async e=>{
+ const file=e.target.files[0],r=game.rig;
+ e.target.value='';if(!file)return;
+ try{
+   const img=await readImage(file,1600);
+   if(r!==game.rig||busy||play){status('Загрузка прервана. Повтори в редакторе.');return}
+   updateRail({mode:'image',img})
+ }catch(err){status('Не удалось открыть изображение направляющей. '+err.message)}
+};
+$('railDelete').onclick=()=>updateRail({img:'',mode:'standard'});
+$('railReset').onclick=()=>updateRail({...readRail(),img:game.rig.rail.img});
+let railDrag=null;
+$('rail').onpointerdown=e=>{
+ if(play||busy||!$('railPanel').open||!$('rigPanel').open||e.button!==0||railDrag)return;
+ e.preventDefault();
+ const a=game.rig.rail,box=$('window').getBoundingClientRect();
+ railDrag={id:e.pointerId,x:e.clientX,y:e.clientY,a,x0:a.x,y0:a.y,box};
+ $('rail').setPointerCapture(e.pointerId)
+};
+$('rail').onpointermove=e=>{
+ const d=railDrag;
+ if(!d||d.id!==e.pointerId||d.a!==game.rig.rail||play||busy)return;
+ const round=v=>Math.round(v*10)/10;
+ updateRail({x:clamp(round(d.x0+(e.clientX-d.x)*100/d.box.width),0,100),
+  y:clamp(round(d.y0+(e.clientY-d.y)*100/d.box.height),0,60)})
+};
+$('rail').onlostpointercapture=()=>railDrag=null;
+
 function travelTime(){return 33000/(game.rig.travel*game.speed)}
 function liftTime(){return 55000/(game.rig.lift*game.speed)}
 function showRig(){
@@ -937,7 +1058,7 @@ function showRig(){
     $(id).style.backgroundImage=r[id]?'url("'+r[id]+'")':'';
     $('clear-'+id).disabled=!r[id]
   }
-  $('cord').style.bottom=(r.size*.042)+'cqw';
+  showRail();
   el.style.height=restHeight()+'%';
   $('limits').textContent='Ход по горизонтали: '+bounds().map(Math.round).join('–')+'%';
 }
@@ -946,6 +1067,7 @@ function position(){
   if(!busy)showRig()
 }
 function buttons(){
+  $("railSettings").disabled=busy||play;
   syncTools();artMode();guide();renderText();
   $('left').disabled=busy||!step(-1);
   $('right').disabled=busy||!step(1);
@@ -961,7 +1083,7 @@ function move(d){
 }
 function closeClaw(v){$('claw').classList.toggle('closed',v)}
 function resetPosition(){
-  chooseX(game.rig.home);position();buttons()
+  chooseX(homeX());position();buttons()
 }
 sliders('rigFields',rigSpec,(key,v)=>{
   if(busy)start(selected);
@@ -990,7 +1112,7 @@ for(const [id,title] of Object.entries(parts)){
 }
 $('resetRig').onclick=()=>{
   if(busy)start(selected);
-  game.rig=defaults(rigSpec);game.speed=1;
+  game.rig=standardRig();game.speed=1;
   editor();resetPosition();changed()
 };
 
@@ -1003,13 +1125,15 @@ async function grab(){
   const lift=liftTime()+45,travel=travelTime()+45;
   message('');
   const box=$('window').getBoundingClientRect(),at=claw.getBoundingClientRect();
-  const distance=at.left+at.width/2-box.left-$('window').clientLeft-p.x*$('window').clientWidth/100;
+  const windowEl=$('window'),scale=box.width/windowEl.offsetWidth;
+  const distance=at.left+at.width/2-box.left-(windowEl.clientLeft+p.x*windowEl.clientWidth/100)*scale;
   freeX=null;position();
   if(Math.abs(distance)>1&&!await wait(travel))return;
   tone(320,.15);
   const angle=it.angle*Math.PI/180;
   const height=Math.abs(Math.cos(angle))*p.h+Math.abs(Math.sin(angle))*p.w*windowRatio();
-  const down=clamp(p.y-2+height*(r.depth/100-.5),restHeight()+1,96);
+  const top=mountY();
+  const down=clamp(p.y-top+height*(r.depth/100-.5),restHeight()+1,98-top);
   claw.style.height=down+'%';
   if(!await wait(lift))return;
   closeClaw(true);
@@ -1026,7 +1150,7 @@ async function grab(){
   Object.assign(carried.style,{
     width:p.w/(.14*r.size)*100+'%',aspectRatio:String(p.w*$('window').clientWidth/(p.h*$('window').clientHeight)),
     height:'auto',fontSize:toyFont(it)+'cqw',
-    transition:'none',transform:'translate(-50%,'+((p.y-down-2)/p.h*100-50)+'%) rotate('+it.angle+'deg)'
+    transition:'none',transform:'translate(-50%,'+((p.y-down-top)/p.h*100-50)+'%) rotate('+it.angle+'deg)'
   });
   carried.innerHTML=pic(it);
   carried.getBoundingClientRect();
@@ -1037,7 +1161,7 @@ async function grab(){
   const dest=rectPct($('chute'),$('window'));
   claw.style.left=clamp(dest.x+dest.w/2,7,93)+'%';
   if(!await wait(travel))return;
-  claw.style.height=clamp(dest.y+dest.h/2-12,restHeight(),77)+'%';
+  claw.style.height=clamp(dest.y+dest.h/2-10-top,restHeight(),Math.max(restHeight(),79-top))+'%';
   if(!await wait(lift))return;
   closeClaw(false);
   if(!await wait(190))return;
