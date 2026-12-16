@@ -139,7 +139,12 @@ body:not(.playmode) #window.editable .toy{pointer-events:auto;touch-action:none;
 #typeLayer.finalText{z-index:13}
 .caption{position:absolute;translate:-50% -50%;white-space:pre-wrap;overflow-wrap:anywhere;isolation:isolate;paint-order:stroke fill;touch-action:none}
 .caption.top{translate:-50% 0}
-.caption:before{content:'';position:absolute;inset:0;z-index:-1;background:var(--back) center/100% 100% no-repeat;border:var(--frame);border-radius:var(--round);opacity:var(--alpha);pointer-events:none}
+.caption:before,.caption:after{content:'';position:absolute;inset:0;pointer-events:none}
+.caption:before{z-index:-2;background:var(--back) center/100% 100% no-repeat;border:var(--frame);border-radius:var(--round);opacity:var(--alpha)}
+.caption:after{z-index:-1;background:var(--picture) center/100% 100% no-repeat;opacity:var(--picture-alpha);transform:scale(var(--picture-scale))}
+#backSettings h4{font-size:13px;margin:6px 0;color:var(--teal)}
+#backSettings h4:not(:first-of-type),#typeInset{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+#backSettings .row{flex-wrap:wrap}
 .caption .schema{-webkit-text-stroke:0;text-shadow:none;letter-spacing:normal;font:normal 1.4cqw system-ui}
 .caption .schema span{font-size:2.4cqw;font-weight:900}
 #typeLayer.editText .caption{pointer-events:auto;cursor:move}
@@ -304,8 +309,13 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
 <div id="fontCards"></div></details>
 <div id="typeStyle"></div>
 <details><summary>Обводка и тень</summary><div id="typeEffects"></div></details>
-<details><summary>Подложка</summary><div id="typeBack"></div>
-<div class="row"><label class="filelabel">Изображение<input id="backFile" type="file" accept="image/*"></label><button id="removeBack" class="small">Убрать картинку</button></div></details>
+<details id="backSettings"><summary>Подложка</summary>
+<h4>Цветная подложка</h4><div id="typeBack"></div>
+<h4>Изображение подложки</h4>
+<div class="row"><label class="filelabel"><span id="backAction">Загрузить изображение</span><input id="backFile" type="file" accept="image/*"></label><button id="removeBack" class="small">Удалить</button></div>
+<div id="typeImage"></div>
+<p class="muted">Чтобы видеть прозрачные края PNG, выключи цветную подложку.</p>
+<div id="typeInset"></div></details>
 <details><summary>Положение и ширина</summary><div id="typePos"></div><button id="autoText" class="small">Вернуть исходное положение</button></details>
 <button id="defaultStyle" class="small">Сбросить оформление</button>
 </details>
@@ -471,7 +481,7 @@ const labelDefs={
  custom:['Свой текст','Новая надпись',50,50,32,24,'#24354a',700]
 };
 const nativeFonts={'system-ui':'Системный',Arial:'Arial',Calibri:'Calibri',Cambria:'Cambria','Comic Sans MS':'Comic Sans MS',Georgia:'Georgia',Impact:'Impact','Segoe UI':'Segoe UI',Tahoma:'Tahoma','Times New Roman':'Times New Roman','Trebuchet MS':'Trebuchet MS',Verdana:'Verdana','Courier New':'Courier New'};
-const textRanges={size:[6,120],weight:[100,1000],spacing:[-5,25],leading:[.7,3],outline:[0,10],blur:[0,40],offsetX:[-30,30],offsetY:[-30,30],alpha:[0,100],radius:[0,100],border:[0,15],padding:[0,60],x:[0,100],y:[0,100],width:[3,100]};
+const textRanges={size:[6,120],weight:[100,1000],spacing:[-5,25],leading:[.7,3],outline:[0,10],blur:[0,40],offsetX:[-30,30],offsetY:[-30,30],alpha:[0,100],pictureAlpha:[0,100],pictureScale:[10,300],radius:[0,100],border:[0,15],padding:[0,60],x:[0,100],y:[0,100],width:[3,100]};
 const isFontId=id=>typeof id==='string'&&/^font_[a-f0-9]{64}$/.test(id);
 function typography(input={},safe=()=> ''){
  const labels={};
@@ -482,6 +492,7 @@ function typography(input={},safe=()=> ''){
    const p={value,x,y,width,size,color,weight,font:'system-ui',italic:false,hidden:false,align:'center',spacing:0,leading:1.2,
      outline:0,edge:'#ffffff',shadow:false,shade:'#273859',offsetX:1,offsetY:2,blur:4,
      backdrop:false,fill:'#ffffff',alpha:100,radius:14,border:0,line:'#087f85',padding:0,picture:safe(a.picture),
+     pictureOn:false,pictureAlpha:100,pictureScale:100,legacyPicture:false,
      moved:false,resized:false,always:false,edited:false};
    if(id==='title')Object.assign(p,{backdrop:true,fill:'#ffdf89',border:3,line:'#c28b45',spacing:1,radius:10,padding:9});
    if(id==='task')Object.assign(p,{backdrop:true,alpha:94,radius:17,padding:12,leading:1.25});
@@ -490,6 +501,12 @@ function typography(input={},safe=()=> ''){
      if(Object.hasOwn(textRanges,k)&&Number.isFinite(a[k]))p[k]=clamp(a[k],...textRanges[k]);
      if(typeof p[k]==='boolean'&&typeof a[k]==='boolean')p[k]=a[k];
      if(['color','edge','shade','fill','line'].includes(k)&&/^#[0-9a-f]{6}$/i.test(a[k]))p[k]=a[k]
+   }
+   // Older games painted the PNG and fill together, including the frame and opacity.
+   if(p.picture&&typeof a.pictureOn!=='boolean'){
+     p.pictureOn=p.backdrop;
+     p.pictureAlpha=p.backdrop?p.alpha:100;
+     p.legacyPicture=p.backdrop
    }
    if(typeof a.value==='string')p.value=a.value.slice(0,2000);
    if(['left','center','right','justify'].includes(a.align))p.align=a.align;
@@ -1663,19 +1680,24 @@ function renderText(){
    if(id==='title'&&!p.edited)value='✦ '+value.toUpperCase()+' ✦';
    if(id==='task'&&!value)value='Поймай игрушку';
    el.textContent=value;
-   const fill=p.picture?'url("'+p.picture+'") '+p.fill:
+   const showPicture=p.pictureOn&&!!p.picture;
+   const legacy=p.legacyPicture&&p.backdrop&&showPicture;
+   const fill=legacy?'url("'+p.picture+'") '+p.fill:
      id==='title'&&p.fill==='#ffdf89'?'linear-gradient(#fff9c9,#ffdc87)':p.fill;
    Object.assign(el.style,{left:x+'%',top:y+'%',width:width+'%',fontFamily:family(p.font),
     color:p.color,fontSize:unit(p.size),fontWeight:p.weight,fontStyle:p.italic?'italic':'normal',
     lineHeight:p.leading,letterSpacing:unit(p.spacing),textAlign:p.align,
     webkitTextStroke:unit(2*p.outline)+' '+p.edge,
     textShadow:p.shadow?[unit(p.offsetX),unit(p.offsetY),unit(p.blur),p.shade].join(' '):'none',
-    padding:p.backdrop?unit(p.padding+p.border):'0'
+    padding:p.backdrop||showPicture?unit(p.padding+(p.backdrop?p.border:0)):'0'
    });
    el.style.setProperty('--back',fill);
    el.style.setProperty('--frame',unit(p.border)+' solid '+p.line);
    el.style.setProperty('--round',unit(p.radius));
    el.style.setProperty('--alpha',p.backdrop?p.alpha/100:0);
+   el.style.setProperty('--picture',showPicture&&!legacy?'url("'+p.picture+'")':'none');
+   el.style.setProperty('--picture-alpha',p.pictureAlpha/100);
+   el.style.setProperty('--picture-scale',p.pictureScale/100);
    if(id==='task'){
      const schema=$('task').querySelector('.schema');
      if(schema)el.append(schema.cloneNode(true))
@@ -1706,6 +1728,7 @@ function textInput(box,k,label,kind='range',step=1){
  $(box).append(l);
  a.oninput=()=>{
    const p=textProp();
+   if(box==='typeBack'||box==='typeImage')p.legacyPicture=false;
    if(['x','y'].includes(k))detachText();
    if(k==='width')p.resized=true;
    p[k]=kind==='checkbox'?a.checked:kind==='range'?+a.value:a.value;
@@ -1735,13 +1758,16 @@ textInput('typeEffects','shade','Цвет тени','color');
 textInput('typeEffects','offsetX','Смещение по горизонтали');
 textInput('typeEffects','offsetY','Смещение по вертикали');
 textInput('typeEffects','blur','Размытие');
-textInput('typeBack','backdrop','Включить подложку','checkbox');
+textInput('typeBack','backdrop','Включить цветную подложку','checkbox');
 textInput('typeBack','fill','Цвет фона','color');
 textInput('typeBack','alpha','Непрозрачность');
 textInput('typeBack','radius','Скругление');
 textInput('typeBack','line','Цвет рамки','color');
 textInput('typeBack','border','Толщина рамки','range',.5);
-textInput('typeBack','padding','Внутренний отступ');
+textInput('typeImage','pictureOn','Включить изображение','checkbox');
+textInput('typeImage','pictureAlpha','Непрозрачность изображения');
+textInput('typeImage','pictureScale','Масштаб изображения');
+textInput('typeInset','padding','Внутренний отступ');
 textInput('typePos','x','По горизонтали','range',.1);
 textInput('typePos','y','По вертикали','range',.1);
 textInput('typePos','width','Ширина','range',.1);
@@ -1762,12 +1788,14 @@ function syncType(){
  for(const [k,a] of Object.entries(controlsMap)){
    if(a.type==='checkbox')a.checked=values[k];
    else a.value=values[k];
-   if(a.type==='range')a.previousElementSibling.value=Number((+a.value).toFixed(2))+(['x','y','width','alpha'].includes(k)?'%':'')
+   if(a.type==='range')a.previousElementSibling.value=Number((+a.value).toFixed(2))+(['x','y','width','alpha','pictureAlpha','pictureScale'].includes(k)?'%':'')
  }
  const l=controlsMap.always.parentElement;
  l.hidden=!['count','title'].includes(currentText);
  l.lastChild.textContent=currentText==='count'?' Показывать и при видимых игрушках':' Показывать и с собственным корпусом';
  $('removeBack').disabled=!p.picture;
+ $('backAction').textContent=p.picture?'Заменить изображение':'Загрузить изображение';
+ for(const a of $('typeImage').querySelectorAll('input'))a.disabled=!p.picture;
  $('fontSample').textContent=substitute(textValue(currentText)).slice(0,55)||'Аа Бб Вв · 123';
  $('fontSample').style.fontStyle=p.italic?'italic':'normal';
  $('fontSample').style.fontWeight=p.weight
@@ -1813,10 +1841,18 @@ $('dropText').onclick=()=>{
 };
 $('backFile').onchange=async e=>{
  const f=e.target.files[0],p=textProp();e.target.value='';if(!f)return;
- try{p.picture=await readImage(f,1000);p.backdrop=true;renderText();syncType();changed()}
+ try{
+  const picture=await readImage(f,1000);
+  if(!Object.values(game.type.labels).includes(p))return;
+  Object.assign(p,{picture,pictureOn:true,legacyPicture:false});
+  renderText();syncType();changed()
+ }
  catch{status('Не удалось открыть подложку')}
 };
-$('removeBack').onclick=()=>{textProp().picture='';renderText();syncType();changed()};
+$('removeBack').onclick=()=>{
+ Object.assign(textProp(),{picture:'',pictureOn:false,legacyPicture:false});
+ renderText();syncType();changed()
+};
 $('autoText').onclick=()=>{
  const d=typography({labels:{[currentText]:{}}}).labels[currentText];
  Object.assign(textProp(),{x:d.x,y:d.y,width:d.width,moved:false,resized:false});renderText();syncType();changed()
