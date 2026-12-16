@@ -1,4 +1,8 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Поймай-ка! — конструктор игр</title><style>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Поймай-ка! — конструктор игр</title><script>
+const viewerParams=new URLSearchParams(location.search);
+const viewing=viewerParams.has('viewer');
+if(viewing)document.documentElement.classList.add('viewer');
+</script><style>
 *{box-sizing:border-box} :root{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#24354a;background:#f2f6f9;--teal:#087f85;--line:#dce7ec}body{margin:0}button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:10px 15px;font-weight:650;color:#234457;background:#e8f1f5}button:hover{filter:brightness(.96)}button:disabled{opacity:.45;cursor:default}button.primary{background:#087f85;color:white;box-shadow:0 3px 0 #075e64}button.danger{color:#a73549;background:#fcebf0}button.small{font-size:13px;padding:7px 10px}input,select{width:100%;border:1px solid #ccdbe2;background:white;border-radius:10px;padding:9px;color:inherit;min-width:0}input[type=checkbox]{width:auto;accent-color:#087f85}input[type=color]{height:38px;padding:3px}input[type=range]{padding:0;accent-color:#087f85}header{background:white;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 22px;flex-wrap:wrap}header h1{font-size:21px;margin:0}header small{color:#68808c}.toolbar{display:flex;gap:8px;flex-wrap:wrap}.layout{display:grid;grid-template-columns:310px minmax(0,1fr);gap:18px;padding:18px;max-width:1700px;margin:auto}.panel,.previewwrap{background:white;border:1px solid var(--line);border-radius:18px;padding:17px;min-width:0}.panel h2,.previewwrap h2{font-size:17px;margin:0 0 12px}.panel details{border-top:1px solid var(--line);padding:12px 0}.panel details:first-of-type{border-top:0}.panel summary{font-weight:700;cursor:pointer;margin-bottom:10px}.field{display:block;font-size:13px;font-weight:650;margin:10px 0}.field input,.field select{margin-top:5px}.muted{color:#6b808c;font-size:12px;line-height:1.5}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.roundlist{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.roundlist button.active{background:#087f85;color:white}.roundlist button{min-width:37px;padding:8px}.item{border:1px solid var(--line);border-radius:12px;padding:9px;margin:9px 0;display:grid;grid-template-columns:54px minmax(0,1fr);gap:8px;align-items:start}.thumb{height:54px;border-radius:10px;background:#edf5f5;display:grid;place-items:center;font-size:33px;overflow:hidden}.thumb img{width:100%;height:100%;object-fit:contain}.item input[type=text]{font-size:13px;padding:6px}.item .row{margin-top:6px}.item .row label{font-size:12px}.filelabel{display:inline-block;border-radius:8px;background:#e8f1f5;color:#234457;font-weight:650;font-size:12px;padding:7px;cursor:pointer}.filelabel input{display:none}.stage{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:15px;isolation:isolate;container-type:inline-size;background:radial-gradient(ellipse at 75% 15%,#fff5d5 0,transparent 55%),linear-gradient(150deg,#d9f4f4,#fce7d7 70%);background-size:cover;background-position:center;user-select:none}.stage:before{content:'';position:absolute;inset:70% 0 0;background:linear-gradient(0deg,#fff5e3a8,#fff9);transform:skewY(-2deg);z-index:-1}.stage.custom:before{display:none}.gameinfo{position:absolute;left:3.3%;top:5%;width:30%;text-align:center}.task{background:#fffffff0;border-radius:1.7cqw;padding:1.2cqw;box-shadow:0 .4cqw 1cqw #45616b22;font-size:2cqw;font-weight:800;line-height:1.25;overflow-wrap:anywhere;white-space:pre-wrap}.schema{display:flex;justify-content:center;gap:.45cqw;margin-top:.7cqw}.schema span{width:4cqw;height:3.5cqw;display:grid;place-items:center;border:.25cqw solid #45a4ca;border-radius:.65cqw;background:#fff;color:#137fbc;font-weight:900;font-size:2.4cqw}.progress{font-size:1.4cqw;margin-top:.8cqw;color:#425b67;font-weight:650}.bag{position:absolute;left:3.5%;bottom:8%;width:28%;height:41%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.bagtitle{font-weight:800;font-size:1.8cqw;color:#555975;margin-bottom:.6cqw}.bagbody{width:100%;height:78%;position:relative;border:.35cqw solid #bca3d8;border-top:1.4cqw solid #d990bb;border-radius:9% 9% 30% 30%/8% 8% 14% 14%;background:linear-gradient(135deg,#fff9,#efdcff88,#fff9);box-shadow:inset 0 0 1.8cqw #fff,0 .6cqw 1cqw #75628520;padding:1cqw;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(0,1fr);gap:.2cqw;align-content:end;overflow:hidden}.bagbody .prize{min-width:0;min-height:0;display:grid;place-items:center;font-size:3.2cqw}.bagbody .prize img{width:100%;height:100%;object-fit:contain;max-height:5cqw}.machine{position:absolute;left:36%;top:5%;width:60%;height:87%;border-radius:2.5cqw;background:linear-gradient(90deg,#ffffff33,transparent 9%,transparent 90%,#0002),var(--machine,#21b7ba);border:.6cqw solid #147d88;box-shadow:inset 0 0 0 .45cqw #ffffff65,0 1.2cqw 1.5cqw #355d6544;display:flex;flex-direction:column;padding:1.1cqw;gap:.7cqw}.machine:after,.machine:before{content:'';position:absolute;bottom:-1.5cqw;width:4cqw;height:1.4cqw;background:#27757d;border-radius:0 0 1cqw 1cqw}.machine:before{left:1.2cqw}.machine:after{right:1.2cqw}.marquee{background:linear-gradient(#fff9c9,#ffdc87);border:.3cqw solid #c28b45;border-radius:1cqw;color:#b83866;text-align:center;font-weight:950;font-size:2.7cqw;letter-spacing:.04em;padding:.6cqw;box-shadow:inset 0 0 .7cqw white;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.window{position:relative;flex:1;min-height:0;overflow:hidden;border:.45cqw solid #2b758f;border-radius:1cqw;background:linear-gradient(110deg,#fff8,transparent 20%),radial-gradient(ellipse at 50% 5%,#fffce9,transparent 45%),linear-gradient(#b7dbed,#e9e9ff 73%,#e0a7da 74%,#b86ea9);box-shadow:inset 0 0 1.4cqw #5e8ca766}.rail{position:absolute;top:3%;left:5%;right:5%;height:2%;border-radius:10px;background:#8c9da9;box-shadow:0 .25cqw .15cqw #fff}.balls{position:absolute;bottom:0;left:0;width:85%;height:24%;overflow:hidden;pointer-events:none}.ball{position:absolute;border-radius:50%;width:2.2cqw;height:2.2cqw;box-shadow:inset .2cqw .3cqw .4cqw #fff9,inset -.2cqw -.3cqw .5cqw #0002}.dropzone{position:absolute;bottom:0;right:2%;width:13%;height:17%;background:#344359;border:.35cqw solid #e8abdf;border-bottom:0;border-radius:.6cqw .6cqw 0 0;box-shadow:inset 0 .5cqw 1cqw #192c49}.toy{position:absolute;width:15%;height:31%;bottom:8%;transform:translateX(-50%);display:grid;place-items:center;font-size:5.7cqw;line-height:1;filter:drop-shadow(0 .3cqw .3cqw #26324344);pointer-events:none}.toy img,.carried img{width:100%;height:100%;object-fit:contain;pointer-events:none}.claw{position:absolute;top:2%;height:38%;width:14%;transform:translateX(-50%);transition:left .33s ease,height .55s ease;z-index:5;pointer-events:none}.claw svg{position:absolute;bottom:0;width:100%;height:auto;overflow:visible}.wire{position:absolute;width:.25cqw;background:repeating-linear-gradient(#777 0 .2cqw,#eee .2cqw .4cqw);top:1%;bottom:2.4cqw;left:calc(50% - .125cqw)}.carried{position:absolute;top:100%;left:50%;transform:translate(-50%,-12%);width:105%;height:6cqw;font-size:5.7cqw;display:grid;place-items:center;line-height:1;filter:drop-shadow(0 .2cqw .2cqw #0003)}.controls{height:21%;display:flex;align-items:center;justify-content:space-around;gap:1cqw;background:#fff3;border-radius:1cqw;padding:.5cqw}.controls button{border-radius:50%;width:6.5cqw;height:6.5cqw;padding:0;color:white;background:radial-gradient(circle at 35% 20%,#85ceff,#237bda 60%,#185cb3);border:.35cqw solid #c6e8ff;box-shadow:0 .45cqw 0 #154a83,inset 0 .2cqw .4cqw #ffffffa0;font-size:4cqw;line-height:1}.controls .grab{background:radial-gradient(circle at 35% 20%,#ffb4a9,#ed445a 60%,#b21f44);border-color:#ffc1ba;box-shadow:0 .45cqw 0 #a92c45;font-size:1.5cqw}.controls .chute{width:25%;height:90%;background:linear-gradient(#88635e,#fff4c9 55%,#c9a67c);border:.5cqw solid #ffb8d7;border-radius:.8cqw;display:flex;align-items:center;justify-content:center;color:#8e4368;font-weight:900;font-size:1.5cqw}.feedback{position:absolute;left:3%;bottom:1.5%;width:30%;text-align:center;font-size:1.5cqw;font-weight:800;color:#087f85}.overlay{position:absolute;inset:0;background:#17323f55;display:grid;place-items:center;z-index:8}.finish{background:white;border-radius:2cqw;padding:3cqw;text-align:center;box-shadow:0 1cqw 4cqw #0003}.finish h3{margin:0 0 1cqw;font-size:3.8cqw}.finish button{font-size:2cqw}.previewbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}.previewbar h2{margin:0}.playmode .layout{display:block;max-width:1450px}.playmode .panel{display:none}.playmode .previewwrap{padding:10px}.note{margin:12px 0 0;line-height:1.5}.notice{font-size:12px;color:#516c78;max-width:360px}.hide{display:none!important}@media(max-width:850px){.layout{grid-template-columns:1fr;padding:10px}.previewwrap{grid-row:1}.panel{grid-row:2}header{padding:10px}.toolbar{gap:5px}.toolbar button{font-size:12px;padding:9px}.notice{max-width:none}}
 .controls .chute{position:relative;flex-direction:column;gap:.15cqw;cursor:default;padding:.2cqw;overflow:hidden;box-shadow:none}.controls .chute:disabled{opacity:1}.controls .chute .chute-label{font-size:1.15cqw;line-height:1}.chute-toy{height:0;width:95%;display:grid;place-items:center;min-height:0;font-size:3.7cqw;line-height:1}.chute-toy img{width:100%;height:100%;object-fit:contain;min-height:0}.controls .chute.ready{cursor:pointer;background:linear-gradient(#fff0bd,#ffdd8e);box-shadow:0 0 .8cqw #fff6a0,inset 0 0 .5cqw #fff;animation:prizeglow 1.3s infinite alternate}.chute.ready .chute-toy{height:72%}.flying-prize{position:absolute;z-index:7;display:grid;place-items:center;pointer-events:none;line-height:1;font-size:3.7cqw;transition:transform .55s ease,opacity .55s ease}.flying-prize img{width:100%;height:100%;object-fit:contain}@keyframes prizeglow{to{box-shadow:0 0 1.5cqw #ffe989,inset 0 0 .6cqw #fff}}@media(prefers-reduced-motion:reduce){.controls .chute.ready{animation:none}.flying-prize{transition:none}}
 .toy{transform:translate(-50%,-50%) rotate(var(--angle));grid-template:100% / 100%;bottom:auto}
@@ -237,7 +241,35 @@ body:not(.playmode) #tools[hidden]{visibility:hidden}
  body:not(.playmode) .previewbar{margin-bottom:2px}
  body:not(.playmode) .previewbar button{padding:4px}
 }
-</style></head><body><header><div><h1>Поймай-ка! <span style="color:#087f85">✦</span></h1><small>Мастерская логопеда · конструктор автомата</small></div><div class="toolbar"><button id="mode" class="primary">Играть</button><button id="save">Сохранить</button><button id="export">Экспорт игры</button><button id="import">Открыть файл</button><input id="importfile" class="hide" type="file" accept=".json,application/json"><button id="reset">Новая игра</button></div><div class="notice" id="status" role="status">Черновик хранится в этом браузере</div></header><main class="layout"><aside class="panel"><h2>Настройки игры</h2><div id="design"></div><details id="typePanel">
+
+.viewer body{background:#142938;overflow:hidden;display:block;height:100dvh}
+.viewer header,.viewer .panel,.viewer .previewbar,.viewer .previewFooter{display:none!important}
+.viewer body .layout,.viewer body .previewwrap{display:contents}
+.viewer #stageShell{position:fixed;inset:0;display:grid;place-items:center}
+.viewer #stage{width:min(100vw,177.7777778dvh)}
+.viewer:not(.loaded) #stage{visibility:hidden}
+.viewer #viewerMessage{position:fixed;inset:0;display:grid;place-items:center;color:white;padding:2rem;text-align:center}
+.viewer.loaded #viewerMessage,html:not(.viewer) #viewerMessage{display:none}
+#games{width:min(1000px,96vw);max-height:92dvh;border:0;border-radius:18px;color:inherit;padding:0;background:#f2f6f9}
+#games::backdrop{background:#18314988}
+#games[open]{display:flex;flex-direction:column}
+.libraryHead{padding:16px 20px;background:white;border-bottom:1px solid var(--line)}
+.libraryHead h2{margin:0 auto 0 0;font-size:20px}
+.libraryHead p{margin:8px 0 0}
+#gameList{overflow:auto;overscroll-behavior:contain;padding:16px;scrollbar-color:#358b90 #e3eff1}
+.gameCard{background:white;border:1px solid var(--line);border-radius:16px;margin-bottom:12px;padding:16px;display:grid;grid-template-columns:180px minmax(0,1fr);gap:15px}
+.gameCard.current{border-color:var(--teal)}
+.gameCard .cover{width:100%;aspect-ratio:16/9;border-radius:12px;background:linear-gradient(130deg,#d9f4f4,#fce7d7);display:grid;place-items:center;font-size:38px;overflow:hidden}
+.cover img{width:100%;height:100%;object-fit:contain;min-height:0}
+.gameCard .row{margin-top:8px;gap:6px}
+.gameCard .field{margin:0 0 6px}
+.gameCard textarea{width:100%;font:inherit;font-weight:400;padding:8px;resize:vertical;border-radius:9px;border:1px solid var(--line)}
+.gameCard .publication{padding-top:10px;border-top:1px solid var(--line);margin-top:12px}
+.gameCard a,#gamesNotice{color:#087378;font-weight:650}
+.gameCard .filelabel{font-size:12px}
+#gamesNotice{font-size:13px;overflow-wrap:anywhere;user-select:all}
+@media(max-width:600px){.gameCard{grid-template-columns:minmax(0,1fr)}.gameCard .cover{max-width:180px}.libraryHead{padding:10px}#gameList{padding:8px}}
+</style></head><body><header><div><h1>Поймай-ка! <span style="color:#087f85">✦</span></h1><small>Мастерская логопеда · конструктор автомата</small></div><div class="toolbar"><button id="mode" class="primary">Играть</button><button id="preview">Предпросмотр</button><button id="myGames">Мои игры</button><button id="save">Сохранить</button><button id="export">Экспорт игры</button><button id="import">Открыть файл</button><input id="importfile" class="hide" type="file" accept=".json,application/json"><button id="reset">Новая игра</button></div><div class="notice" id="status" role="status">Черновик хранится в этом браузере</div></header><main class="layout"><aside class="panel"><h2>Настройки игры</h2><div id="design"></div><details id="typePanel">
 <summary>Текст и шрифты</summary>
 <label class="field">Надпись<select id="textPick"></select></label>
 <div class="row"><button id="addText" class="small">+ Свой текст</button><button id="dropText" class="small danger">Удалить</button></div>
@@ -328,6 +360,16 @@ body:not(.playmode) #tools[hidden]{visibility:hidden}
 <label>Все в раунде <output id="common"></output><input type="range" min="40" max="180" id="all"></label>
 <div class="row"><button id="replacePic" class="small"></button><button id="removePic" class="small danger">Удалить изображение</button><button id="restore" class="small">Сбросить положение, размер и поворот</button></div>
 </div><p class="muted note"><span class="editTip">Выбери игрушку на поле и перетащи её мышкой. </span>Управление: стрелки на автомате или клавиши ← →, захват — красная кнопка или пробел. Нажми на игрушку в отсеке «Приз», чтобы забрать её. В редакторе выбирай раунд, чтобы проверить его.</p></div></section></main>
+<div id="viewerMessage" role="status">Загружаем игру…</div>
+<dialog id="games" aria-labelledby="gamesTitle">
+ <div class="libraryHead">
+  <div class="row"><h2 id="gamesTitle">Мои игры</h2><button id="newGame" class="primary small">+ Новая игра</button><button id="closeGames" class="small">Закрыть</button></div>
+  <p class="muted">Игры и изображения хранятся в этом браузере. Для резервной копии используй «Экспорт игры».</p>
+  <p class="muted"><strong>Публикация локальная.</strong> Ссылки работают только в этом профиле браузера. Для общего доступа и встраивания в Genially потребуется облачное хранилище.</p>
+  <p id="gamesNotice" role="status"></p>
+ </div>
+ <div id="gameList"></div>
+</dialog>
 <script>
 'use strict';
 const keys=['left','right','grab','sound','restart','home'];
@@ -464,10 +506,10 @@ function pack(){
   return {...game,type:{...game.type,fonts},images,decor:encode(game.decor),rounds:game.rounds.map(r=>({...r,decor:encode(r.decor)}))}
 }
 
-const $=id=>document.getElementById(id); const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const clone=o=>JSON.parse(JSON.stringify(o));const sample=()=>({...standard(),title:'Поймай игрушку',sound:true,color:'#21b7ba',bg:'',bag:'Мои игрушки',speed:1,shuffle:false,rounds:[{task:'Найди слово со звуком С в середине',letter:'С',pos:'middle',items:[{name:'Собака',emoji:'🐶',img:'',ok:false},{name:'Лиса',emoji:'🦊',img:'',ok:true},{name:'Ананас',emoji:'🍍',img:'',ok:false}]},{task:'Найди слово со звуком С в начале',letter:'С',pos:'start',items:[{name:'Кактус',emoji:'🌵',img:'',ok:false},{name:'Колесо',emoji:'🛞',img:'',ok:false},{name:'Сова',emoji:'🦉',img:'',ok:true}]},{task:'Найди слово со звуком С в конце',letter:'С',pos:'end',items:[{name:'Сундук',emoji:'🧰',img:'',ok:false},{name:'Колесо',emoji:'🛞',img:'',ok:false},{name:'Кактус',emoji:'🌵',img:'',ok:true}]}]});let game=sample();try{const old=localStorage.getItem('poimay-ka-v1');if(old&&old!=='@indexedDB')game=validate(JSON.parse(old));}catch(e){}let selected=0,idx=0,slot=1,prizes=[],items=[],busy=false,play=false,token=0,found=new Set(),timer;let audio,pendingPrize=null,collecting=false;
+const $=id=>document.getElementById(id); const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const clone=o=>JSON.parse(JSON.stringify(o));const sample=()=>({...standard(),title:'Поймай игрушку',sound:true,color:'#21b7ba',bg:'',bag:'Мои игрушки',speed:1,shuffle:false,rounds:[{task:'Найди слово со звуком С в середине',letter:'С',pos:'middle',items:[{name:'Собака',emoji:'🐶',img:'',ok:false},{name:'Лиса',emoji:'🦊',img:'',ok:true},{name:'Ананас',emoji:'🍍',img:'',ok:false}]},{task:'Найди слово со звуком С в начале',letter:'С',pos:'start',items:[{name:'Кактус',emoji:'🌵',img:'',ok:false},{name:'Колесо',emoji:'🛞',img:'',ok:false},{name:'Сова',emoji:'🦉',img:'',ok:true}]},{task:'Найди слово со звуком С в конце',letter:'С',pos:'end',items:[{name:'Сундук',emoji:'🧰',img:'',ok:false},{name:'Колесо',emoji:'🛞',img:'',ok:false},{name:'Кактус',emoji:'🌵',img:'',ok:true}]}]});let game=sample();let selected=0,idx=0,slot=1,prizes=[],items=[],busy=false,play=false,token=0,found=new Set(),timer;let audio,pendingPrize=null,collecting=false;
 function validate(d){if(!d||!Array.isArray(d.rounds)||!d.rounds.length||d.rounds.length>100)throw Error('Неверный формат игры');let base=sample();let safeimg=v=>typeof v==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/i.test(v)?v:'';return {...base,...readExtras(d,safeimg),title:String(d.title??base.title).slice(0,100),bag:String(d.bag??base.bag).slice(0,80),color:/^#[0-9a-f]{6}$/i.test(d.color)?d.color:base.color,bg:safeimg(d.bg),sound:d.sound!==false,shuffle:!!d.shuffle,speed:Math.max(.5,Math.min(2,Number(d.speed)||1)),rounds:d.rounds.map(r=>{if(!Array.isArray(r.items)||r.items.length<2||r.items.length>5)throw Error('В раунде должно быть от 2 до 5 картинок');return {decor:readSet(d,r.decor,safeimg),task:String(r.task||'').slice(0,300),letter:String(r.letter||'').slice(0,3),pos:['none','start','middle','end'].includes(r.pos)?r.pos:'none',items:r.items.map(it=>({name:String(it.name||'').slice(0,80),emoji:String(it.emoji||'🎁').slice(0,12),img:safeimg(it.img),ok:!!it.ok,...geometry(it),reward:rewardData(it.reward)}))}})}}
 function status(s){$('status').textContent=s}const draftKey='poimay-ka-v1',largeDraft='@indexedDB';
-let dbReady,saveVersion=0;
+let dbReady;
 function draftDB(){
  return dbReady??=new Promise((resolve,reject)=>{
   const req=indexedDB.open('poimay-ka-drafts',1);
@@ -477,40 +519,13 @@ function draftDB(){
  })
 }
 function saved(){status('Черновик сохранён · '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}))}
-async function save(){
- const version=++saveVersion;
- clearTimeout(timer);timer=null;
- const data=JSON.stringify(pack());
- try{localStorage.setItem(draftKey,data);saved();return}catch{}
- try{
-  const db=await draftDB();
-  if(version!==saveVersion)return;
-  await new Promise((resolve,reject)=>{
-   const tx=db.transaction('files','readwrite');
-   tx.oncomplete=resolve;tx.onabort=reject;
-   tx.objectStore('files').put(data,draftKey)
-  });
-  if(version===saveVersion){localStorage.setItem(draftKey,largeDraft);saved()}
- }catch{status('Память браузера заполнена. Сохрани игру через «Экспорт игры».')}
-}
-async function initialize(){
- try{
-  if(localStorage.getItem(draftKey)===largeDraft){
-   document.body.inert=true;
-   const db=await draftDB();
-   const data=await new Promise((resolve,reject)=>{
-    const req=db.transaction('files').objectStore('files').get(draftKey);
-    req.onsuccess=()=>resolve(req.result);req.onerror=reject
-   });
-   game=validate(JSON.parse(data))
-  }
- }catch{status('Не удалось открыть сохранённый черновик')}
- finally{document.body.inert=false}
- editor();start(0)
-}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer)save()});
-
-window.addEventListener('pagehide',()=>{if(timer)save()});function changed(){clearTimeout(timer);timer=setTimeout(()=>{timer=null;save()},400)}function pic(it){return it.img?`<img alt="${esc(it.name)}" src="${esc(it.img)}">`:esc(it.emoji||'🎁')}function field(label,key,type='text'){return `<label class="field">${label}<input type="${type}" data-g="${key}" value="${esc(game[key])}"></label>`}function option(v,t,cur){return `<option value="${v}" ${v===cur?'selected':''}>${t}</option>`}
+window.addEventListener('pagehide',()=>{if(timer)save()});
+function changed(){
+ if(viewing)return;
+ clearTimeout(timer);timer=setTimeout(save,400)
+}
+function pic(it){return it.img?`<img alt="${esc(it.name)}" src="${esc(it.img)}">`:esc(it.emoji||'🎁')}function field(label,key,type='text'){return `<label class="field">${label}<input type="${type}" data-g="${key}" value="${esc(game[key])}"></label>`}function option(v,t,cur){return `<option value="${v}" ${v===cur?'selected':''}>${t}</option>`}
 const settingsPane=document.querySelector('.panel');
 function editor(){
  const root=$('editor'),top=settingsPane.scrollTop;
@@ -1426,7 +1441,9 @@ async function grab(){
 async function collectPrize(){if(!pendingPrize||collecting)return;let t=token,it=pendingPrize;collecting=true;const stage=$('stage'),source=$('chuteToy').getBoundingClientRect(),dest=game.look.basket.closed?null:rewardLayout().find(e=>e.it===it.original),target=$('bag').getBoundingClientRect(),base=stage.getBoundingClientRect();const flight=document.createElement('div');flight.className='flying-prize';flight.innerHTML=pic(it);Object.assign(flight.style,{left:(source.left-base.left)+'px',top:(source.top-base.top)+'px',width:source.width+'px',height:source.height+'px'});stage.append(flight);drawChute();flight.getBoundingClientRect();flight.style.transform=`translate(${target.left+target.width*(dest?.x??50)/100-source.left-source.width/2}px,${target.top+target.height*(dest?.y??50)/100-source.top-source.height/2}px) scale(.8)`;flight.style.opacity='.7';await new Promise(r=>setTimeout(r,570));flight.remove();if(t!==token)return;pendingPrize=null;collecting=false;drawChute();prizes.push(it);drawBag();renderText();tone(950,.16);message('success');if(items.every((a,i)=>!a.ok||found.has(i))){await new Promise(r=>setTimeout(r,350));if(t!==token)return;if(idx+1>=game.rounds.length){$('result').textContent=`Собрано игрушек: ${prizes.length}`;$('finish').classList.remove('hide');busy=true;buttons();return}idx++;loadRound()}else{position();busy=false;buttons()}}
 
 $('left').onclick=()=>move(-1);$('right').onclick=()=>move(1);$('grab').onclick=grab;$('chuteToy').onclick=collectPrize;$('again').onclick=()=>start(0);$('restart').onclick=()=>start(play?0:selected);$('sound').onclick=()=>{game.sound=!game.sound;appearance();changed()};let settingsTop=0;
-$('mode').onclick=()=>{if(!play){settingsTop=settingsPane.scrollTop;if(game.rounds.some(r=>!r.items.some(i=>i.ok))){status('Отметь хотя бы один верный ответ в каждом раунде.');return}play=true;document.body.classList.add('playmode');$('mode').textContent='К редактору';$('previewtitle').textContent=game.title;start(0)}else{play=false;document.body.classList.remove('playmode');$('mode').textContent='Играть';$('previewtitle').textContent='Предпросмотр игры';start(selected);settingsPane.scrollTop=settingsTop}};$('save').onclick=save;$('export').onclick=()=>{let blob=new Blob([JSON.stringify(pack(),null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='poimay-ka-game.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};$('import').onclick=()=>$('importfile').click();$('importfile').onchange=async e=>{try{if(!e.target.files[0])return;game=validate(JSON.parse(await e.target.files[0].text()));selected=0;refresh();status('Игра открыта');}catch(err){status('Не удалось открыть игру: '+err.message)}finally{e.target.value=''}};$('reset').onclick=()=>{if(confirm('Создать новую игру? Экспортируй старую игру заранее, если хочешь её сохранить.')){game=sample();game.title='Новая игра';game.rounds=game.rounds.slice(0,1);selected=0;refresh()}};$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else if($('stageShell').requestFullscreen)$('stageShell').requestFullscreen().catch(()=>status('Полноэкранный режим недоступен'))};document.addEventListener('keydown',e=>{if(!play&&($('tools').contains(document.activeElement)||document.activeElement?.closest('.panel')))return;if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement?.tagName)||e.ctrlKey||e.altKey||e.metaKey||!$('finish').classList.contains('hide'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.code==='Space'){e.preventDefault();if(e.code==='Space')grab();else move(e.key==='ArrowLeft'?-1:1)}});
+$('mode').onclick=()=>{if(!play){settingsTop=settingsPane.scrollTop;if(game.rounds.some(r=>!r.items.some(i=>i.ok))){status('Отметь хотя бы один верный ответ в каждом раунде.');return}play=true;document.body.classList.add('playmode');$('mode').textContent='К редактору';$('previewtitle').textContent=game.title;start(0)}else{play=false;document.body.classList.remove('playmode');$('mode').textContent='Играть';$('previewtitle').textContent='Предпросмотр игры';start(selected);settingsPane.scrollTop=settingsTop}};$('save').onclick=save;$('export').onclick=()=>{let blob=new Blob([JSON.stringify(pack(),null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='poimay-ka-game.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};$('import').onclick=()=>$('importfile').click();$('importfile').onchange=async e=>{try{if(!e.target.files[0])return;const data=validate(JSON.parse(await e.target.files[0].text()));await createGame(data);status('Игра открыта');}catch(err){status('Не удалось открыть игру: '+err.message)}finally{e.target.value=''}};
+$('reset').onclick=()=>runAction(newGame);
+;$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else if($('stageShell').requestFullscreen)$('stageShell').requestFullscreen().catch(()=>status('Полноэкранный режим недоступен'))};document.addEventListener('keydown',e=>{if($('games').open||viewing&&!document.documentElement.classList.contains('loaded'))return;if(!play&&($('tools').contains(document.activeElement)||document.activeElement?.closest('.panel')))return;if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement?.tagName)||e.ctrlKey||e.altKey||e.metaKey||!$('finish').classList.contains('hide'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.code==='Space'){e.preventDefault();if(e.code==='Space')grab();else move(e.key==='ArrowLeft'?-1:1)}});
 const library=new Map(),fontLoads=new Map();
 const family=id=>id==='system-ui'?'system-ui':'"'+id+'",system-ui';
 function fontCards(){
@@ -1517,7 +1534,7 @@ async function loadLibrary(){
 function restoreFonts(){
  for(const [id,f] of Object.entries(game.type.fonts)){
    if(fontLoads.has(id))continue;
-   installFont(id,f,true).then(()=>{fontMenu();renderText()}).catch(()=>status('Не удалось открыть встроенный шрифт'))
+   installFont(id,f,!viewing).then(()=>{fontMenu();renderText()}).catch(()=>status('Не удалось открыть встроенный шрифт'))
  }
 }
 function useFont(id,all=false){
@@ -1796,5 +1813,7 @@ $('typeLayer').onpointermove=e=>{
 $('typeLayer').onlostpointercapture=()=>textDrag=null;
 new ResizeObserver(()=>renderText()).observe(stageEl);
 
-initialize().then(loadLibrary);
+</script>
+<script src="games.js?v=1"></script>
+<script>initialize();
 </script></body></html>
