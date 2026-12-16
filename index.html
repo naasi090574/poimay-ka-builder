@@ -135,6 +135,21 @@ body:not(.playmode) #window.editable .toy{pointer-events:auto;touch-action:none;
 #stage #marquee,#stage .gameinfo,#stage #total,#stage #bagtitle,#stage #feedback,#stage .chute-label,#finish h3,#result{visibility:hidden}
 #finish .finish{width:68%;min-height:36%;display:flex;justify-content:center;align-items:flex-end;padding:2cqw}
 #finish h3,#result{display:none}
+#finish .finish{position:relative}
+#again{padding:min(10px,1.25cqw) min(15px,1.875cqw)}
+#again[hidden]{display:none}
+#again.placed{position:absolute;white-space:nowrap;transform:translate(-50%,-50%) scale(var(--again-zoom,1))}
+#again.artwork{width:30%;height:32%;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
+#again.artwork img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#finish.demo #again{cursor:move;touch-action:none;user-select:none}
+#finish.compact .finish{position:absolute;min-height:0;padding:0}
+/* Keep the existing restart control above the completed game's overlay. */
+#stage.withEnding #keyLayer{z-index:auto}
+#stage.withEnding #keyLayer .keyBox{z-index:4}
+#stage.withEnding #keyLayer .keyBox:has(#restart){z-index:14}
+#endPanel textarea{display:block;width:100%;margin-top:5px;padding:8px;resize:vertical;font:inherit;border:1px solid var(--line);border-radius:9px}
+#endPanel .row{flex-wrap:wrap}
+#againSettings{border-top:1px solid var(--line);padding-top:10px}
 #typeLayer{position:absolute;inset:0;pointer-events:none;z-index:5}
 #typeLayer.finalText{z-index:13}
 .caption{position:absolute;translate:-50% -50%;white-space:pre-wrap;overflow-wrap:anywhere;isolation:isolate;paint-order:stroke fill;touch-action:none}
@@ -319,6 +334,21 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
 <details><summary>Положение и ширина</summary><div id="typePos"></div><button id="autoText" class="small">Вернуть исходное положение</button></details>
 <button id="defaultStyle" class="small">Сбросить оформление</button>
 </details>
+<details id="endPanel"><summary>Завершение игры</summary>
+<button type="button" class="small" id="endPreview">Посмотреть финал</button>
+<label class="field"><input type="checkbox" id="endWindow"> Показывать финальное окно</label>
+<p class="muted" id="endHint">Без окна все собранные подарки останутся на поле.</p>
+<div id="endContents">
+<label class="field"><input type="checkbox" id="endGreeting"> Показывать надпись о завершении игры</label>
+<label class="field">Текст поздравления<textarea rows="3" maxlength="2000" id="endText"></textarea></label>
+<label class="field"><input type="checkbox" id="endScore"> Показывать итоговый результат</label>
+<label class="field"><input type="checkbox" id="endAgain"> Показывать кнопку «Играть ещё раз»</label>
+<div id="againSettings">
+<div class="row"><label class="filelabel"><span id="againFileLabel">Загрузить изображение кнопки</span><input type="file" id="againFile" accept="image/png,image/webp,image/jpeg"></label><button class="small" id="againRemove">Удалить изображение</button></div>
+<div id="againSliders"></div>
+<button class="small" id="againReset">Сбросить размер и положение</button>
+<p class="muted">В просмотре финала кнопку можно перетаскивать внутри окна.</p>
+</div></div></details>
 <div id="keyScale"></div><details id="decorPanel">
 <summary>Декоративное наполнение</summary>
 <label class="field">Показывать набор
@@ -521,14 +551,18 @@ function typography(input={},safe=()=> ''){
  const globalFont=input?.globalFont;return {labels,fonts,globalFont:Object.hasOwn(nativeFonts,globalFont)||isFontId(globalFont)?globalFont:'system-ui'}
 }
 
-function standard(){return {type:typography(),look:readLook(),rig:standardRig(),shared:true,decor:Array.from({length:35},(_,i)=>ball(i))}}
+function readEnding(src={},safe=()=> ''){
+ return {window:src?.window!==false,again:src?.again!==false,img:safe(src?.img),moved:!!src?.moved,
+  ...defaults({scale:['',25,300,100],x:['',0,100,50],y:['',0,100,80]},src)}
+}
+function standard(){return {ending:readEnding(),type:typography(),look:readLook(),rig:standardRig(),shared:true,decor:Array.from({length:35},(_,i)=>ball(i))}}
 function readExtras(d,safeimg){
   const rig=defaults(rigSpec,d.rig);
   rig.rail=readRail(d.rig?.rail,safeimg);
   for(const id in parts)rig[id]=safeimg(d.rig?.[id]);
   rig.right=Math.max(rig.right,rig.left+1);
   rig.home=clamp(rig.home,rig.left,rig.right);
-  return {type:typography(d.type,safeimg),look:readLook(d.look,safeimg),rig,shared:d.shared!==false,decor:Array.isArray(d.decor)?readSet(d,d.decor,safeimg):standard().decor}
+ return {ending:readEnding(d.ending,safeimg),type:typography(d.type,safeimg),look:readLook(d.look,safeimg),rig,shared:d.shared!==false,decor:Array.isArray(d.decor)?readSet(d,d.decor,safeimg):standard().decor}
 }
 function readSet(d,list,safeimg){
   return Array.isArray(list)?list.slice(0,150).map(a=>({
@@ -590,7 +624,9 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()
  resetPreview(n);
  if(!play)settingsPane.scrollTop=top
 }
-function resetPreview(n){restoreFonts();gesture=null;atHome=false;$('welcome').classList.add('hide');token++;busy=false;pendingPrize=null;collecting=false;document.querySelectorAll('.flying-prize').forEach(el=>el.remove());drawChute();idx=n;prizes=[];$('finish').classList.add('hide');appearance();loadRound();}function appearance(){$('stage').style.backgroundImage=game.bg?`url("${game.bg}")`:'';$('stage').classList.toggle('custom',!!game.bg);$('machine').style.setProperty('--machine',game.color);$('marquee').textContent='✦ '+game.title.toUpperCase()+' ✦';$('bagtitle').textContent=game.bag;drawLook();if(focused){fields(focused);if(groupOf(focused)==='basket')drawBag()}}function loadRound(){busy=false;found=new Set();let r=game.rounds[idx];
+function resetPreview(n){
+ endMode='';againDrag=null;stageEl.classList.remove('withEnding');
+ restoreFonts();gesture=null;atHome=false;$('welcome').classList.add('hide');token++;busy=false;pendingPrize=null;collecting=false;document.querySelectorAll('.flying-prize').forEach(el=>el.remove());drawChute();idx=n;prizes=[];$('finish').classList.add('hide');appearance();loadRound();}function appearance(){$('stage').style.backgroundImage=game.bg?`url("${game.bg}")`:'';$('stage').classList.toggle('custom',!!game.bg);$('machine').style.setProperty('--machine',game.color);$('marquee').textContent='✦ '+game.title.toUpperCase()+' ✦';$('bagtitle').textContent=game.bag;drawLook();if(focused){fields(focused);if(groupOf(focused)==='basket')drawBag()}}function loadRound(){busy=false;found=new Set();let r=game.rounds[idx];
 items=clone(r.items);
 items.forEach((it,i)=>it.original=r.items[i]);
 const places=items.map((it,i)=>({x:it.x??defaultX(i),y:it.y??76.5}));
@@ -991,18 +1027,20 @@ function rewardLayout(){
  return list
 }
 function drawBag(){
- const p=game.look.basket,bag=$('bag'),preview=!play&&groupOf(focused)==='basket';
- $('total').hidden=!p.closed||preview;
+ const p=game.look.basket,bag=$('bag'),preview=!endMode&&!play&&groupOf(focused)==='basket';
+ const finalField=endMode&&$('finish').classList.contains('hide');
+ const showAll=finalField&&endMode==='preview';
+ $('total').hidden=!p.closed||preview||!!finalField;
  $('total').textContent='× '+prizes.length;
  bag.classList.toggle('previewRewards',preview);
  bag.classList.toggle('manualRewards',preview&&p.manual);
  const won=new Set(prizes.map(it=>it.original));
  bag.replaceChildren();
- if(!preview&&(p.closed||!won.size))return;
+ if(!preview&&!showAll&&((p.closed&&!finalField)||!won.size))return;
  rewardLayout().forEach(({it,data,label,x,y,size},i)=>{
-   if(!preview&&!won.has(it))return;
+   if(!preview&&!showAll&&!won.has(it))return;
    const el=document.createElement('div');
-   el.className='prize'+(it===selectedReward?' chosen':'');
+  el.className='prize'+(it===selectedReward?' chosen':'');
    el.dataset.reward=i;el.title=label;el.innerHTML=pic(it);
    el.style.cssText='left:'+x+'%;top:'+y+'%;width:'+size+'cqw;height:'+size+'cqw;font-size:'+size+'cqw;--turn:'+data.turn+'deg;z-index:'+data.layer;
    bag.append(el)
@@ -1488,9 +1526,9 @@ async function grab(){
   message('hint')
 }
 
-async function collectPrize(){if(!pendingPrize||collecting)return;let t=token,it=pendingPrize;collecting=true;const stage=$('stage'),source=$('chuteToy').getBoundingClientRect(),dest=game.look.basket.closed?null:rewardLayout().find(e=>e.it===it.original),target=$('bag').getBoundingClientRect(),base=stage.getBoundingClientRect();const flight=document.createElement('div');flight.className='flying-prize';flight.innerHTML=pic(it);Object.assign(flight.style,{left:(source.left-base.left)+'px',top:(source.top-base.top)+'px',width:source.width+'px',height:source.height+'px'});stage.append(flight);drawChute();flight.getBoundingClientRect();flight.style.transform=`translate(${target.left+target.width*(dest?.x??50)/100-source.left-source.width/2}px,${target.top+target.height*(dest?.y??50)/100-source.top-source.height/2}px) scale(.8)`;flight.style.opacity='.7';await new Promise(r=>setTimeout(r,570));flight.remove();if(t!==token)return;pendingPrize=null;collecting=false;drawChute();prizes.push(it);drawBag();renderText();tone(950,.16);message('success');if(items.every((a,i)=>!a.ok||found.has(i))){await new Promise(r=>setTimeout(r,350));if(t!==token)return;if(idx+1>=game.rounds.length){$('result').textContent=`Собрано игрушек: ${prizes.length}`;$('finish').classList.remove('hide');busy=true;buttons();return}idx++;loadRound()}else{position();busy=false;buttons()}}
+async function collectPrize(){if(!pendingPrize||collecting)return;let t=token,it=pendingPrize;collecting=true;const stage=$('stage'),source=$('chuteToy').getBoundingClientRect(),dest=game.look.basket.closed?null:rewardLayout().find(e=>e.it===it.original),target=$('bag').getBoundingClientRect(),base=stage.getBoundingClientRect();const flight=document.createElement('div');flight.className='flying-prize';flight.innerHTML=pic(it);Object.assign(flight.style,{left:(source.left-base.left)+'px',top:(source.top-base.top)+'px',width:source.width+'px',height:source.height+'px'});stage.append(flight);drawChute();flight.getBoundingClientRect();flight.style.transform=`translate(${target.left+target.width*(dest?.x??50)/100-source.left-source.width/2}px,${target.top+target.height*(dest?.y??50)/100-source.top-source.height/2}px) scale(.8)`;flight.style.opacity='.7';await new Promise(r=>setTimeout(r,570));flight.remove();if(t!==token)return;pendingPrize=null;collecting=false;drawChute();prizes.push(it);drawBag();renderText();tone(950,.16);message('success');if(items.every((a,i)=>!a.ok||found.has(i))){await new Promise(r=>setTimeout(r,350));if(t!==token)return;if(idx+1>=game.rounds.length){showEnding('complete');return}idx++;loadRound()}else{position();busy=false;buttons()}}
 
-$('left').onclick=()=>move(-1);$('right').onclick=()=>move(1);$('grab').onclick=grab;$('chuteToy').onclick=collectPrize;$('again').onclick=()=>start(0);$('restart').onclick=()=>start(play?0:selected);$('sound').onclick=()=>{game.sound=!game.sound;appearance();changed()};let settingsTop=0;
+$('left').onclick=()=>move(-1);$('right').onclick=()=>move(1);$('grab').onclick=grab;$('chuteToy').onclick=collectPrize;$('again').onclick=()=>{if(endMode==='complete')start(0)};$('restart').onclick=()=>start(play?0:selected);$('sound').onclick=()=>{game.sound=!game.sound;appearance();changed()};let settingsTop=0;
 $('mode').onclick=()=>{if(!play){settingsTop=settingsPane.scrollTop;if(game.rounds.some(r=>!r.items.some(i=>i.ok))){status('Отметь хотя бы один верный ответ в каждом раунде.');return}play=true;document.body.classList.add('playmode');$('mode').textContent='К редактору';$('previewtitle').textContent=game.title;start(0)}else{play=false;document.body.classList.remove('playmode');$('mode').textContent='Играть';$('previewtitle').textContent='Предпросмотр игры';start(selected);settingsPane.scrollTop=settingsTop}};$('save').onclick=save;$('export').onclick=()=>{let blob=new Blob([JSON.stringify(pack(),null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='poimay-ka-game.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};$('import').onclick=()=>$('importfile').click();$('importfile').onchange=async e=>{try{if(!e.target.files[0])return;const data=validate(JSON.parse(await e.target.files[0].text()));await createGame(data);status('Игра открыта');}catch(err){status('Не удалось открыть игру: '+err.message)}finally{e.target.value=''}};
 $('reset').onclick=()=>runAction(newGame);
 ;$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else if($('stageShell').requestFullscreen)$('stageShell').requestFullscreen().catch(()=>status('Полноэкранный режим недоступен'))};document.addEventListener('keydown',e=>{if($('games').open||$('account').open||viewing&&!document.documentElement.classList.contains('loaded'))return;if(!play&&($('tools').contains(document.activeElement)||document.activeElement?.closest('.panel')))return;if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement?.tagName)||e.ctrlKey||e.altKey||e.metaKey||!$('finish').classList.contains('hide'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.code==='Space'){e.preventDefault();if(e.code==='Space')grab();else move(e.key==='ArrowLeft'?-1:1)}});
@@ -1621,6 +1659,130 @@ $('allFonts').onclick=()=>useFont($('fontPick').value,true);
 
 let currentText='task',messageId='',textDrag=null;
 const messageKeys=['wrong','hint','missing','success'],endKeys=['finish','result'];
+// The preview never changes the list of prizes won during play.
+let endMode='',againDrag=null;
+const endBox=$('finish').querySelector('.finish');
+function syncEnding(){
+ const e=game.ending,{finish,result}=game.type.labels;
+ $('endWindow').checked=e.window;
+ $('endGreeting').checked=!finish.hidden;
+ $('endScore').checked=!result.hidden;
+ $('endAgain').checked=e.again;
+ if($('endText').value!==finish.value)$('endText').value=finish.value;
+ $('endContents').hidden=!e.window;
+ $('againSettings').hidden=!e.again;
+ $('againRemove').disabled=!e.img;
+ $('againFileLabel').textContent=e.img?'Заменить изображение кнопки':'Загрузить изображение кнопки';
+ $('endPreview').textContent=endMode?'Вернуться на поле':'Посмотреть финал';
+ showFields('againSliders',e)
+}
+function placeAgain(){
+ const e=game.ending,button=$('again');
+ const placed=e.moved||e.scale!==100||!!e.img;
+ button.classList.toggle('placed',placed);
+ if(!placed){button.style.cssText='';return}
+ const w=endBox.clientWidth,h=endBox.clientHeight;
+ if(!w||!h||!button.offsetWidth||!button.offsetHeight)return;
+ const scale=Math.min(e.scale/100,w/button.offsetWidth,h/button.offsetHeight);
+ const dx=50*button.offsetWidth*scale/w,dy=50*button.offsetHeight*scale/h;
+ button.style.setProperty('--again-zoom',scale);
+ button.style.left=clamp(e.x,dx,100-dx)+'%';
+ button.style.top=clamp(e.y,dy,100-dy)+'%'
+}
+function layoutEnding(){
+ if($('finish').classList.contains('hide'))return;
+ if(game.ending.again){placeAgain();return}
+ // With no replay control, wrap just the visible, independently positioned labels.
+ const box=stageEl.getBoundingClientRect();
+ const labels=endKeys.map(id=>$('caption-'+id)).filter(Boolean);
+ if(!labels.length||!box.height)return;
+ const rects=labels.map(el=>el.getBoundingClientRect());
+ const top=Math.max(0,Math.min(...rects.map(r=>r.top))-box.top-box.width*.02);
+ const bottom=Math.min(box.height,Math.max(...rects.map(r=>r.bottom))-box.top+box.width*.02);
+ endBox.style.top=100*top/box.height+'%';
+ endBox.style.height=100*(bottom-top)/box.height+'%'
+}
+function showEnding(mode){
+ endMode=mode;
+ const e=game.ending,button=$('again'),overlay=$('finish');
+ const show=!!mode&&e.window&&(e.again||endKeys.some(id=>!game.type.labels[id].hidden));
+ overlay.classList.toggle('hide',!show);
+ overlay.classList.toggle('demo',mode==='preview');
+ overlay.classList.toggle('compact',!e.again);
+ stageEl.classList.toggle('withEnding',show);
+ endBox.style.top='';endBox.style.height='';
+ button.hidden=!e.again;
+ button.classList.toggle('artwork',!!e.img);
+ if(e.img){
+  if(button.firstElementChild?.getAttribute('src')!==e.img){
+   const image=new Image();image.alt='Играть ещё раз';image.draggable=false;
+   image.src=e.img;button.replaceChildren(image)
+  }
+ }else if(button.firstElementChild)button.textContent='Играть ещё раз';
+ busy=!!mode;
+ drawBag();buttons();syncEnding()
+}
+function previewEnding(){
+ if(play||busy&&!endMode)return;
+ showEnding(endMode||'preview')
+}
+function updateEnding(){
+ previewEnding();syncEnding();changed()
+}
+$('endPanel').ontoggle=()=>{
+ if(play)return;
+ if($('endPanel').open)previewEnding();
+ else if(endMode==='preview')showEnding('')
+};
+$('endPreview').onclick=()=>{
+ if(endMode==='complete')start(selected);
+ else if(endMode==='preview')showEnding('');
+ else previewEnding()
+};
+$('endWindow').onchange=e=>{game.ending.window=e.target.checked;updateEnding()};
+$('endAgain').onchange=e=>{game.ending.again=e.target.checked;updateEnding()};
+function updateEndLabel(id,values){
+ Object.assign(game.type.labels[id],values);
+ if(currentText===id){
+  if(id==='finish')$('wording').value=textValue(id);
+  syncType()
+ }
+ updateEnding()
+}
+$('endGreeting').onchange=e=>updateEndLabel('finish',{hidden:!e.target.checked});
+$('endScore').onchange=e=>updateEndLabel('result',{hidden:!e.target.checked});
+$('endText').oninput=e=>updateEndLabel('finish',{value:e.target.value,edited:true});
+sliders('againSliders',{scale:['Размер кнопки',25,300],x:['По горизонтали',0,100],y:['По вертикали',0,100]},(key,value)=>{
+ game.ending[key]=value;
+ if(key!=='scale')game.ending.moved=true;
+ updateEnding()
+});
+$('againFile').onchange=async e=>{
+ const file=e.target.files[0],ending=game.ending;e.target.value='';
+ if(!file)return;
+ try{
+  const img=await readImage(file,1000);
+  if(ending!==game.ending)return;
+  ending.img=img;updateEnding()
+ }catch{status('Не удалось загрузить изображение кнопки')}
+};
+$('againRemove').onclick=()=>{game.ending.img='';updateEnding()};
+$('againReset').onclick=()=>{Object.assign(game.ending,{scale:100,x:50,y:80,moved:false});updateEnding()};
+$('again').onpointerdown=e=>{
+ if(endMode!=='preview'||e.button!==0)return;
+ e.preventDefault();
+ const b=endBox.getBoundingClientRect(),r=$('again').getBoundingClientRect();
+ againDrag={id:e.pointerId,b,dx:r.left+r.width/2-e.clientX,dy:r.top+r.height/2-e.clientY};
+ $('again').setPointerCapture(e.pointerId)
+};
+$('again').onpointermove=e=>{
+ const a=againDrag;
+ if(!a||e.pointerId!==a.id||endMode!=='preview')return;
+ const x=100*(e.clientX+a.dx-a.b.left)/a.b.width,y=100*(e.clientY+a.dy-a.b.top)/a.b.height;
+ Object.assign(game.ending,{moved:true,x:clamp(x,0,100),y:clamp(y,0,100)});
+ placeAgain();syncEnding();changed()
+};
+$('again').onlostpointercapture=()=>againDrag=null;
 function textValue(id){
  if(id==='title')return game.title;
  if(id==='task')return game.rounds[idx].task;
@@ -1628,7 +1790,9 @@ function textValue(id){
  return game.type.labels[id].value
 }
 function substitute(value){
- return value.replaceAll('{раунд}',idx+1).replaceAll('{всего}',game.rounds.length).replaceAll('{счёт}',prizes.length)
+ const demo=endMode==='preview';
+ const count=demo?game.rounds.reduce((n,r)=>n+r.items.filter(it=>it.ok).length,0):prizes.length;
+ return value.replaceAll('{раунд}',demo?game.rounds.length:idx+1).replaceAll('{всего}',game.rounds.length).replaceAll('{счёт}',count)
 }
 function message(id){messageId=id;$('feedback').textContent=id?substitute(textValue(id)):'';renderText()}
 function anchor(id,p){
@@ -1667,7 +1831,7 @@ function renderText(){
    const active=editing&&currentText===id;
    if(p.hidden||end&&!endKeys.includes(id)||!end&&endKeys.includes(id)&&!active)continue;
    if(messageKeys.includes(id)&&id!==preview)continue;
-   if(id==='count'&&!game.look.basket.closed&&!p.always&&!active)continue;
+   if(id==='count'&&((!game.look.basket.closed&&!p.always&&!active)||endMode&&!end))continue;
    if(id==='title'&&game.look.machine.img&&!p.always&&!active)continue;
    if(id==='bag'&&game.look.basket.noTitle||id==='prize'&&game.look.chute.noTitle)continue;
    visible.add(id);
@@ -1710,7 +1874,8 @@ function renderText(){
      const h=document.createElement('i');h.dataset.side=side;h.style.left=side<0?'0':'100%';el.append(h)
    }
  }
- for(const el of [...layer.children])if(!visible.has(el.dataset.caption))el.remove()
+ for(const el of [...layer.children])if(!visible.has(el.dataset.caption))el.remove();
+ if(end)layoutEnding()
 }
 
 const textProp=()=>game.type.labels[currentText];
@@ -1782,6 +1947,7 @@ function detachText(){
  if(!p.moved){const {x,y}=currentBox();Object.assign(p,{x,y,moved:true})}
 }
 function syncType(){
+ syncEnding();
  const p=textProp(),values={...p,...currentBox()};
  if(currentText==='prize')values.hidden=game.look.chute.noTitle;
  if(currentText==='bag')values.hidden=game.look.basket.noTitle;
