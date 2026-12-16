@@ -103,7 +103,53 @@ body:not(.playmode) #window.editable .toy{pointer-events:auto;touch-action:none;
 #stageShell:fullscreen{display:flex;align-items:center;justify-content:center;background:#142938}
 #stageShell:fullscreen #stage{width:min(100vw,177.77778vh);flex:none}
 
-</style></head><body><header><div><h1>Поймай-ка! <span style="color:#087f85">✦</span></h1><small>Мастерская логопеда · конструктор автомата</small></div><div class="toolbar"><button id="mode" class="primary">Играть</button><button id="save">Сохранить</button><button id="export">Экспорт игры</button><button id="import">Открыть файл</button><input id="importfile" class="hide" type="file" accept=".json,application/json"><button id="reset">Новая игра</button></div><div class="notice" id="status" role="status">Черновик хранится в этом браузере</div></header><main class="layout"><aside class="panel"><h2>Настройки игры</h2><div id="design"></div><div id="keyScale"></div><details id="decorPanel">
+#typePanel textarea{display:block;width:100%;margin:10px 0;padding:9px;resize:vertical;font:inherit;color:inherit;border:1px solid #ccdbe2;border-radius:10px}
+#typePanel .field{margin:8px 0}
+#typePanel [hidden]{display:none}
+#caption-task:before{box-shadow:0 .4cqw 1cqw #45616b22}
+#typePanel details{padding:9px 0}
+#typePanel summary{font-size:14px}
+#typePanel>summary{font-size:16px}
+#typePanel .swatch{display:flex;align-items:center;justify-content:space-between}
+#typePanel .swatch input{width:62px;padding:3px;margin:0;height:30px}
+#fontSample{background:#edf5f5;padding:10px;border-radius:10px;margin-bottom:8px;font-size:21px;overflow-wrap:anywhere}
+#tokens button{padding:4px 7px;font-size:12px}
+#stage #marquee,#stage .gameinfo,#stage #total,#stage #bagtitle,#stage #feedback,#stage .chute-label,#finish h3,#result{visibility:hidden}
+#finish .finish{width:68%;min-height:36%;display:flex;justify-content:center;align-items:flex-end;padding:2cqw}
+#finish h3,#result{display:none}
+#typeLayer{position:absolute;inset:0;pointer-events:none;z-index:5}
+#typeLayer.finalText{z-index:13}
+.caption{position:absolute;translate:-50% -50%;white-space:pre-wrap;overflow-wrap:anywhere;isolation:isolate;paint-order:stroke fill;touch-action:none}
+.caption.top{translate:-50% 0}
+.caption:before{content:'';position:absolute;inset:0;z-index:-1;background:var(--back) center/100% 100% no-repeat;border:var(--frame);border-radius:var(--round);opacity:var(--alpha);pointer-events:none}
+.caption .schema{-webkit-text-stroke:0;text-shadow:none;letter-spacing:normal;font:normal 1.4cqw system-ui}
+.caption .schema span{font-size:2.4cqw;font-weight:900}
+#typeLayer.editText .caption{pointer-events:auto;cursor:move}
+#typeLayer.editText .activeText{outline:2px dashed #087f85;outline-offset:2px;z-index:1}
+.caption i{position:absolute;top:50%;width:14px;height:14px;background:white;border:2px solid #087f85;border-radius:50%;cursor:ew-resize;touch-action:none;transform:translate(-50%,-50%)}
+#stage #typeLayer:not(.editText) i{display:none}
+@media(min-width:851px){body:has(#typePanel[open]):not(.playmode) .previewwrap{position:sticky;align-self:start;top:0}}
+
+</style></head><body><header><div><h1>Поймай-ка! <span style="color:#087f85">✦</span></h1><small>Мастерская логопеда · конструктор автомата</small></div><div class="toolbar"><button id="mode" class="primary">Играть</button><button id="save">Сохранить</button><button id="export">Экспорт игры</button><button id="import">Открыть файл</button><input id="importfile" class="hide" type="file" accept=".json,application/json"><button id="reset">Новая игра</button></div><div class="notice" id="status" role="status">Черновик хранится в этом браузере</div></header><main class="layout"><aside class="panel"><h2>Настройки игры</h2><div id="design"></div><details id="typePanel">
+<summary>Текст и шрифты</summary>
+<label class="field">Надпись<select id="textPick"></select></label>
+<div class="row"><button id="addText" class="small">+ Свой текст</button><button id="dropText" class="small danger">Удалить</button></div>
+<textarea id="wording" rows="3" maxlength="2000" aria-label="Текст надписи"></textarea>
+<div id="tokens" class="row"></div>
+<p class="muted" id="typeTip">Перетащи надпись на поле. Белые маркеры меняют ширину.</p>
+<div id="typeFlags"></div>
+<label class="field">Шрифт<select id="fontPick"></select></label>
+<div id="fontSample"></div>
+<div class="row"><label class="filelabel">+ Загрузить шрифт<input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2" multiple></label><button id="allFonts" class="small">Применить шрифт ко всем</button></div>
+<p class="muted" id="fontStatus">TTF, OTF, WOFF, WOFF2 · Библиотека сохраняется в этом браузере.</p>
+<div id="typeStyle"></div>
+<details><summary>Обводка и тень</summary><div id="typeEffects"></div></details>
+<details><summary>Подложка</summary><div id="typeBack"></div>
+<div class="row"><label class="filelabel">Изображение<input id="backFile" type="file" accept="image/*"></label><button id="removeBack" class="small">Убрать картинку</button></div></details>
+<details><summary>Положение и ширина</summary><div id="typePos"></div><button id="autoText" class="small">Вернуть исходное положение</button></details>
+<button id="defaultStyle" class="small">Сбросить оформление</button>
+</details>
+<div id="keyScale"></div><details id="decorPanel">
 <summary>Декоративное наполнение</summary>
 <label class="field">Показывать набор
 <select id="scope"><option value="shared">Во всех раундах</option><option value="local">Только в текущем раунде</option></select></label>
@@ -127,7 +173,7 @@ body:not(.playmode) #window.editable .toy{pointer-events:auto;touch-action:none;
 <button class="small" id="resetRig">Стандартный захват</button>
 </details>
 <div id="editor"></div></aside><section class="previewwrap"><div class="previewbar"><h2 id="previewtitle">Предпросмотр игры</h2><div class="row">
-<button id="full" class="small">⛶ На весь экран</button></div></div><div id="stageShell"><div class="stage" id="stage"><div class="controls" id="keyLayer"><button id="sound"><span id="soundIcon"></span></button><button id="restart">↻</button><button id="home">⌂</button></div><div id="guide"><span id="guideName"></span></div><div class="overlay hide" id="welcome"><div class="finish"><h3 id="startTitle"></h3><button class="primary" id="begin">Начать</button></div></div><div class="gameinfo"><div class="task" id="task"></div><div class="progress" id="progress"></div></div><div class="bag" id="basket"><output id="total" hidden></output><div class="bagtitle" id="bagtitle">Мои игрушки</div><div class="bagbody" id="bag"></div></div><div class="machine" id="machine"><div class="marquee" id="marquee">✦ ПОЙМАЙ ИГРУШКУ ✦</div><div class="window" id="window"><div class="rail"></div><div id="decor" aria-hidden="true"></div><div class="dropzone"></div><div id="toys"></div><div class="claw" id="claw">
+<button id="full" class="small">⛶ На весь экран</button></div></div><div id="stageShell"><div class="stage" id="stage"><div class="controls" id="keyLayer"><button id="sound"><span id="soundIcon"></span></button><button id="restart">↻</button><button id="home">⌂</button></div><div id="typeLayer"></div><div id="guide"><span id="guideName"></span></div><div class="overlay hide" id="welcome"><div class="finish"><h3 id="startTitle"></h3><button class="primary" id="begin">Начать</button></div></div><div class="gameinfo"><div class="task" id="task"></div><div class="progress" id="progress"></div></div><div class="bag" id="basket"><output id="total" hidden></output><div class="bagtitle" id="bagtitle">Мои игрушки</div><div class="bagbody" id="bag"></div></div><div class="machine" id="machine"><div class="marquee" id="marquee">✦ ПОЙМАЙ ИГРУШКУ ✦</div><div class="window" id="window"><div class="rail"></div><div id="decor" aria-hidden="true"></div><div class="dropzone"></div><div id="toys"></div><div class="claw" id="claw">
 <div class="wire" id="cord"></div>
 <div id="mount"></div>
 <div id="pincer">
@@ -192,13 +238,62 @@ function defaults(spec,src={}){
 function ball(i){
   return {x:2+(i*16.745)%81,y:97-(i*8.88)%17,size:3+i%5*.5,color:i%5,angle:0,opacity:0,img:''}
 }
-function standard(){return {look:readLook(),rig:defaults(rigSpec),shared:true,decor:Array.from({length:35},(_,i)=>ball(i))}}
+const labelDefs={
+ title:['Название игры','',66,12.5,55,25,'#b83866',900],
+ task:['Задание текущего раунда','',18.3,13,30,18.5,'#24354a',800],
+ round:['Номер раунда','Раунд {раунд} из {всего}',18.3,36,30,14,'#425b67',650],
+ prize:['Приз','ПРИЗ',85.7,80,11,11.5,'#8e4368',900],
+ bag:['Мои игрушки','',17.5,55,28,18,'#555975',800],
+ count:['Счётчик','× {счёт}',28,59,7,18,'#ffffff',700],
+ wrong:['Сообщение · ошибка','Попробуй другую игрушку',18,96,34,15,'#087f85',800],
+ hint:['Сообщение · выдача','Нажми на игрушку в отсеке «Приз»',18,96,34,15,'#087f85',800],
+ success:['Сообщение · награда','Игрушка твоя!',18,96,34,15,'#087f85',800],
+ missing:['Сообщение · нет ответа','В раунде нет правильного ответа',18,96,34,15,'#087f85',800],
+ finish:['Сообщение · финал','Все игрушки собраны! 🎉',50,41,62,36,'#24354a',800],
+ result:['Итог игры','Собрано игрушек: {счёт}',50,51,60,20,'#24354a',600],
+ custom:['Свой текст','Новая надпись',50,50,32,24,'#24354a',700]
+};
+const nativeFonts={'system-ui':'Системный',Arial:'Arial',Calibri:'Calibri',Cambria:'Cambria','Comic Sans MS':'Comic Sans MS',Georgia:'Georgia',Impact:'Impact','Segoe UI':'Segoe UI',Tahoma:'Tahoma','Times New Roman':'Times New Roman','Trebuchet MS':'Trebuchet MS',Verdana:'Verdana','Courier New':'Courier New'};
+const textRanges={size:[6,120],weight:[100,1000],spacing:[-5,25],leading:[.7,3],outline:[0,10],blur:[0,40],offsetX:[-30,30],offsetY:[-30,30],alpha:[0,100],radius:[0,100],border:[0,15],padding:[0,60],x:[0,100],y:[0,100],width:[3,100]};
+const isFontId=id=>typeof id==='string'&&/^font_[a-f0-9]{64}$/.test(id);
+function typography(input={},safe=()=> ''){
+ const labels={};
+ const custom=Object.keys(input?.labels||{}).filter(id=>/^extra[0-9]+$/.test(id));
+ for(const id of [...Object.keys(labelDefs).filter(k=>k!=='custom'),...custom]){
+   const [,value,x,y,width,size,color,weight]=labelDefs[id]||labelDefs.custom;
+   const a=input?.labels?.[id]||{};
+   const p={value,x,y,width,size,color,weight,font:'system-ui',italic:false,hidden:false,align:'center',spacing:0,leading:1.2,
+     outline:0,edge:'#ffffff',shadow:false,shade:'#273859',offsetX:1,offsetY:2,blur:4,
+     backdrop:false,fill:'#ffffff',alpha:100,radius:14,border:0,line:'#087f85',padding:0,picture:safe(a.picture),
+     moved:false,resized:false,always:false,edited:false};
+   if(id==='title')Object.assign(p,{backdrop:true,fill:'#ffdf89',border:3,line:'#c28b45',spacing:1,radius:10,padding:9});
+   if(id==='task')Object.assign(p,{backdrop:true,alpha:94,radius:17,padding:12,leading:1.25});
+   if(id==='count')Object.assign(p,{backdrop:true,fill:'#087f85',radius:30,padding:4});
+   for(const k in p){
+     if(Object.hasOwn(textRanges,k)&&Number.isFinite(a[k]))p[k]=clamp(a[k],...textRanges[k]);
+     if(typeof p[k]==='boolean'&&typeof a[k]==='boolean')p[k]=a[k];
+     if(['color','edge','shade','fill','line'].includes(k)&&/^#[0-9a-f]{6}$/i.test(a[k]))p[k]=a[k]
+   }
+   if(typeof a.value==='string')p.value=a.value.slice(0,2000);
+   if(['left','center','right','justify'].includes(a.align))p.align=a.align;
+   if(Object.hasOwn(nativeFonts,a.font)||isFontId(a.font))p.font=a.font;
+   labels[id]=p
+ }
+ const fonts={};
+ for(const [id,f] of Object.entries(input?.fonts||{})){
+   if(isFontId(id)&&typeof f?.data==='string'&&/^data:font\/(ttf|otf|woff2?);base64,[a-z0-9+/]+=*$/i.test(f.data))
+     fonts[id]={name:String(f.name).slice(0,120),data:f.data}
+ }
+ const globalFont=input?.globalFont;return {labels,fonts,globalFont:Object.hasOwn(nativeFonts,globalFont)||isFontId(globalFont)?globalFont:'system-ui'}
+}
+
+function standard(){return {type:typography(),look:readLook(),rig:defaults(rigSpec),shared:true,decor:Array.from({length:35},(_,i)=>ball(i))}}
 function readExtras(d,safeimg){
   const rig=defaults(rigSpec,d.rig);
   for(const id in parts)rig[id]=safeimg(d.rig?.[id]);
   rig.right=Math.max(rig.right,rig.left+1);
   rig.home=clamp(rig.home,rig.left,rig.right);
-  return {look:readLook(d.look,safeimg),rig,shared:d.shared!==false,decor:Array.isArray(d.decor)?readSet(d,d.decor,safeimg):standard().decor}
+  return {type:typography(d.type,safeimg),look:readLook(d.look,safeimg),rig,shared:d.shared!==false,decor:Array.isArray(d.decor)?readSet(d,d.decor,safeimg):standard().decor}
 }
 function readSet(d,list,safeimg){
   return Array.isArray(list)?list.slice(0,150).map(a=>({
@@ -217,11 +312,14 @@ function pack(){
       return {...a,img:keys.get(a.img)}
     })
   }
-  return {...game,images,decor:encode(game.decor),rounds:game.rounds.map(r=>({...r,decor:encode(r.decor)}))}
+  const used=new Set(Object.values(game.type.labels).map(p=>p.font));
+  used.add(game.type.globalFont);
+  const fonts=Object.fromEntries(Object.entries(game.type.fonts).filter(([id])=>used.has(id)));
+  return {...game,type:{...game.type,fonts},images,decor:encode(game.decor),rounds:game.rounds.map(r=>({...r,decor:encode(r.decor)}))}
 }
 
 const $=id=>document.getElementById(id); const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const clone=o=>JSON.parse(JSON.stringify(o));const sample=()=>({...standard(),title:'Поймай игрушку',sound:true,color:'#21b7ba',bg:'',bag:'Мои игрушки',speed:1,shuffle:false,rounds:[{task:'Найди слово со звуком С в середине',letter:'С',pos:'middle',items:[{name:'Собака',emoji:'🐶',img:'',ok:false},{name:'Лиса',emoji:'🦊',img:'',ok:true},{name:'Ананас',emoji:'🍍',img:'',ok:false}]},{task:'Найди слово со звуком С в начале',letter:'С',pos:'start',items:[{name:'Кактус',emoji:'🌵',img:'',ok:false},{name:'Колесо',emoji:'🛞',img:'',ok:false},{name:'Сова',emoji:'🦉',img:'',ok:true}]},{task:'Найди слово со звуком С в конце',letter:'С',pos:'end',items:[{name:'Сундук',emoji:'🧰',img:'',ok:false},{name:'Колесо',emoji:'🛞',img:'',ok:false},{name:'Кактус',emoji:'🌵',img:'',ok:true}]}]});let game=sample();try{const old=localStorage.getItem('poimay-ka-v1');if(old&&old!=='@indexedDB')game=validate(JSON.parse(old));}catch(e){}let selected=0,idx=0,slot=1,prizes=[],items=[],busy=false,play=false,token=0,found=new Set(),timer;let audio,pendingPrize=null,collecting=false;
-function validate(d){if(!d||!Array.isArray(d.rounds)||!d.rounds.length||d.rounds.length>100)throw Error('Неверный формат игры');let base=sample();let safeimg=v=>typeof v==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/i.test(v)?v:'';return {...base,...readExtras(d,safeimg),title:String(d.title||base.title).slice(0,100),bag:String(d.bag||base.bag).slice(0,80),color:/^#[0-9a-f]{6}$/i.test(d.color)?d.color:base.color,bg:safeimg(d.bg),sound:d.sound!==false,shuffle:!!d.shuffle,speed:Math.max(.5,Math.min(2,Number(d.speed)||1)),rounds:d.rounds.map(r=>{if(!Array.isArray(r.items)||r.items.length<2||r.items.length>5)throw Error('В раунде должно быть от 2 до 5 картинок');return {decor:readSet(d,r.decor,safeimg),task:String(r.task||'').slice(0,300),letter:String(r.letter||'').slice(0,3),pos:['none','start','middle','end'].includes(r.pos)?r.pos:'none',items:r.items.map(it=>({name:String(it.name||'').slice(0,80),emoji:String(it.emoji||'🎁').slice(0,12),img:safeimg(it.img),ok:!!it.ok,...geometry(it)}))}})}}
+function validate(d){if(!d||!Array.isArray(d.rounds)||!d.rounds.length||d.rounds.length>100)throw Error('Неверный формат игры');let base=sample();let safeimg=v=>typeof v==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/i.test(v)?v:'';return {...base,...readExtras(d,safeimg),title:String(d.title??base.title).slice(0,100),bag:String(d.bag??base.bag).slice(0,80),color:/^#[0-9a-f]{6}$/i.test(d.color)?d.color:base.color,bg:safeimg(d.bg),sound:d.sound!==false,shuffle:!!d.shuffle,speed:Math.max(.5,Math.min(2,Number(d.speed)||1)),rounds:d.rounds.map(r=>{if(!Array.isArray(r.items)||r.items.length<2||r.items.length>5)throw Error('В раунде должно быть от 2 до 5 картинок');return {decor:readSet(d,r.decor,safeimg),task:String(r.task||'').slice(0,300),letter:String(r.letter||'').slice(0,3),pos:['none','start','middle','end'].includes(r.pos)?r.pos:'none',items:r.items.map(it=>({name:String(it.name||'').slice(0,80),emoji:String(it.emoji||'🎁').slice(0,12),img:safeimg(it.img),ok:!!it.ok,...geometry(it)}))}})}}
 function status(s){$('status').textContent=s}const draftKey='poimay-ka-v1',largeDraft='@indexedDB';
 let dbReady,saveVersion=0;
 function draftDB(){
@@ -271,14 +369,14 @@ function editor(){let r=game.rounds[selected];$('editor').innerHTML=`<details op
 $('editor').querySelectorAll('[data-g],[data-r],[data-key]').forEach(el=>{el.addEventListener('change',()=>{let val=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;if(el.dataset.g)game[el.dataset.g]=val;else if(el.dataset.r)r[el.dataset.r]=val;else r.items[+el.dataset.i][el.dataset.key]=val;changed();start(selected);if(el.dataset.key==='emoji')editor()})});$('editor').querySelectorAll('[data-round]').forEach(el=>el.onclick=()=>{selected=+el.dataset.round;editor();start(selected)});$('addround').onclick=()=>{if(game.rounds.length>=100)return;game.rounds.push({task:'Найди нужную игрушку',pos:'none',letter:'',items:[{name:'Игрушка 1',emoji:'🎁',img:'',ok:true},{name:'Игрушка 2',emoji:'🧸',img:'',ok:false},{name:'Игрушка 3',emoji:'🚗',img:'',ok:false}]});selected=game.rounds.length-1;refresh()};$('dupround').onclick=()=>{if(game.rounds.length>=100)return;game.rounds.splice(selected+1,0,clone(r));selected++;refresh()};$('delround').onclick=()=>{if(game.rounds.length>1&&confirm('Удалить этот раунд?')){game.rounds.splice(selected,1);selected=Math.min(selected,game.rounds.length-1);refresh()}};$('additem').onclick=()=>{if(r.items.length<5){r.items.push({name:'Новая игрушка',emoji:'🎁',img:'',ok:false});refresh()}};$('editor').querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>{if(r.items.length>2){r.items.splice(+el.dataset.delete,1);refresh()}});$('editor').querySelectorAll('[data-removeimg]').forEach(el=>el.onclick=()=>{r.items[+el.dataset.removeimg].img='';refreshToy(+el.dataset.removeimg)});$('editor').querySelectorAll('[data-upload]').forEach(el=>el.onchange=async()=>{let item=r.items[+el.dataset.upload];try{if(el.files[0]){item.img=await readImage(el.files[0],550);if(game.rounds[selected]===r&&r.items.includes(item))refreshToy(r.items.indexOf(item));else changed()}}catch(e){status('Не удалось открыть картинку: '+e.message)}});$('bgfile').onchange=async e=>{try{if(e.target.files[0]){game.bg=await readImage(e.target.files[0],1600);refresh()}}catch(err){status('Не удалось открыть фон')}};$('clearbg').onclick=()=>{game.bg='';refresh()}}
 function refreshToy(i){refresh();freeX=null;active=slot=i;position();buttons()}
 function refresh(){changed();editor();start(selected)}function readImage(file,max){return new Promise((resolve,reject)=>{let url=URL.createObjectURL(file),im=new Image();im.onload=()=>{try{let s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));c.getContext('2d').drawImage(im,0,0,c.width,c.height);resolve(c.toDataURL('image/webp',.88))}catch(e){reject(e)}finally{URL.revokeObjectURL(url)}};im.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Неподдерживаемый формат'))};im.src=url})}
-function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}function start(n=0){gesture=null;atHome=false;$('welcome').classList.add('hide');token++;busy=false;pendingPrize=null;collecting=false;document.querySelectorAll('.flying-prize').forEach(el=>el.remove());drawChute();idx=n;prizes=[];$('finish').classList.add('hide');appearance();loadRound();}function appearance(){$('stage').style.backgroundImage=game.bg?`url("${game.bg}")`:'';$('stage').classList.toggle('custom',!!game.bg);$('machine').style.setProperty('--machine',game.color);$('marquee').textContent='✦ '+game.title.toUpperCase()+' ✦';$('bagtitle').textContent=game.bag;drawLook();if(focused)fields(focused)}function loadRound(){busy=false;found=new Set();let r=game.rounds[idx];
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}function start(n=0){restoreFonts();gesture=null;atHome=false;$('welcome').classList.add('hide');token++;busy=false;pendingPrize=null;collecting=false;document.querySelectorAll('.flying-prize').forEach(el=>el.remove());drawChute();idx=n;prizes=[];$('finish').classList.add('hide');appearance();loadRound();}function appearance(){$('stage').style.backgroundImage=game.bg?`url("${game.bg}")`:'';$('stage').classList.toggle('custom',!!game.bg);$('machine').style.setProperty('--machine',game.color);$('marquee').textContent='✦ '+game.title.toUpperCase()+' ✦';$('bagtitle').textContent=game.bag;drawLook();if(focused)fields(focused)}function loadRound(){busy=false;found=new Set();let r=game.rounds[idx];
 items=clone(r.items);
 const places=items.map((it,i)=>({x:it.x??defaultX(i),y:it.y??76.5}));
 if(play&&game.shuffle)shuffle(places);
 items.forEach((it,i)=>Object.assign(it,geometry(it),places[i]));
 if(!play&&selected!==idx){selected=idx;editor()}
 pickArt=0;renderSet();chooseX(game.rig.home);
-active=slot;$('task').textContent=r.task||'Поймай игрушку';if(r.pos!=='none'){let schema=document.createElement('div');schema.className='schema';let p=['start','middle','end'].indexOf(r.pos);for(let i=0;i<3;i++){let b=document.createElement('span');b.textContent=i===p?r.letter:'';schema.append(b)}$('task').append(schema)}$('progress').textContent=`Раунд ${idx+1} из ${game.rounds.length}`;$('feedback').textContent=items.some(i=>i.ok)?'':'В раунде нет правильного ответа';$('claw').style.height='38%';$('carried').innerHTML='';closeClaw(false);position();drawToys();drawBag();buttons()}
+active=slot;$('task').textContent=r.task||'Поймай игрушку';if(r.pos!=='none'){let schema=document.createElement('div');schema.className='schema';let p=['start','middle','end'].indexOf(r.pos);for(let i=0;i<3;i++){let b=document.createElement('span');b.textContent=i===p?r.letter:'';schema.append(b)}$('task').append(schema)}$('progress').textContent=`Раунд ${idx+1} из ${game.rounds.length}`;message(items.some(i=>i.ok)?'':'missing');$('claw').style.height='38%';$('carried').innerHTML='';closeClaw(false);position();drawToys();drawBag();buttons();editText(currentText)}
 let active=0,drag=null;
 function clamp(v,min,max){return Math.min(max,Math.max(min,v))}
 function geometry(it){
@@ -431,7 +529,7 @@ function drawLook(){
  $('sound').setAttribute('aria-pressed',String(game.sound));
  $('soundIcon').textContent=game.sound?'🔊':'🔇';
  $('sound').title=game.sound?'Выключить звук':'Включить звук';
- drawBag();guide()
+ drawBag();guide();renderText()
 }
 function rectPct(el,base){
  const r=el.getBoundingClientRect(),b=base.getBoundingClientRect();
@@ -448,6 +546,7 @@ function guide(){
  $('guideName').style.top=r.y<4?'100%':'0'
 }
 function selectObject(id){
+ $('typePanel').open=false;
  focused=id;
  const g=groupOf(id);
  for(const group in groups)$('section-'+group).open=group===g;
@@ -569,7 +668,7 @@ setupObjects();
 
 stageEl.addEventListener('pointerdown',e=>{
  blockClick=false;
- if(play||busy||gesture||e.button!==0||e.target.closest('.toy,.piece,.overlay'))return;
+ if(play||busy||gesture||e.button!==0||e.target.closest('.toy,.piece,.overlay,.caption'))return;
  const handle=e.target.closest('#guide');
  let id=handle?focused:e.target.closest('[data-object]')?.dataset.object;
  if(!id){
@@ -832,7 +931,7 @@ function position(){
   if(!busy)showRig()
 }
 function buttons(){
-  syncTools();artMode();guide();
+  syncTools();artMode();guide();renderText();
   $('left').disabled=busy||!step(-1);
   $('right').disabled=busy||!step(1);
   $('grab').disabled=busy||found.has(slot)||!items.some(i=>i.ok)
@@ -887,7 +986,7 @@ async function grab(){
   const t=token,it=items[slot],picked=slot,r=game.rig,claw=$('claw'),p=layout(it);
   const wait=async ms=>{await new Promise(resolve=>setTimeout(resolve,ms));return t===token};
   const lift=liftTime()+45,travel=travelTime()+45;
-  $('feedback').textContent='';
+  message('');
   const box=$('window').getBoundingClientRect(),at=claw.getBoundingClientRect();
   const distance=at.left+at.width/2-box.left-$('window').clientLeft-p.x*$('window').clientWidth/100;
   freeX=null;position();
@@ -903,7 +1002,7 @@ async function grab(){
   if(!it.ok){
     tone(190,.23);claw.style.height=restHeight()+'%';
     if(!await wait(lift))return;
-    closeClaw(false);$('feedback').textContent='Попробуй другую игрушку';
+    closeClaw(false);message('wrong');
     busy=false;buttons();return
   }
   found.add(picked);drawToys();
@@ -931,11 +1030,327 @@ async function grab(){
   tone(790,.2);
   claw.style.height=restHeight()+'%';
   pendingPrize=it;drawChute();
-  $('feedback').textContent='Нажми на игрушку в отсеке «Приз»'
+  message('hint')
 }
 
-async function collectPrize(){if(!pendingPrize||collecting)return;let t=token,it=pendingPrize;collecting=true;const stage=$('stage'),source=$('chuteToy').getBoundingClientRect(),target=$('bag').getBoundingClientRect(),base=stage.getBoundingClientRect();const flight=document.createElement('div');flight.className='flying-prize';flight.innerHTML=pic(it);Object.assign(flight.style,{left:(source.left-base.left)+'px',top:(source.top-base.top)+'px',width:source.width+'px',height:source.height+'px'});stage.append(flight);drawChute();flight.getBoundingClientRect();flight.style.transform=`translate(${target.left+target.width/2-source.left-source.width/2}px,${target.top+target.height/2-source.top-source.height/2}px) scale(.8)`;flight.style.opacity='.7';await new Promise(r=>setTimeout(r,570));flight.remove();if(t!==token)return;pendingPrize=null;collecting=false;drawChute();prizes.push(it);drawBag();tone(950,.16);$('feedback').textContent='Игрушка твоя!';if(items.every((a,i)=>!a.ok||found.has(i))){await new Promise(r=>setTimeout(r,350));if(t!==token)return;if(idx+1>=game.rounds.length){$('result').textContent=`Собрано игрушек: ${prizes.length}`;$('finish').classList.remove('hide');busy=true;buttons();return}idx++;loadRound()}else{position();busy=false;buttons()}}
+async function collectPrize(){if(!pendingPrize||collecting)return;let t=token,it=pendingPrize;collecting=true;const stage=$('stage'),source=$('chuteToy').getBoundingClientRect(),target=$('bag').getBoundingClientRect(),base=stage.getBoundingClientRect();const flight=document.createElement('div');flight.className='flying-prize';flight.innerHTML=pic(it);Object.assign(flight.style,{left:(source.left-base.left)+'px',top:(source.top-base.top)+'px',width:source.width+'px',height:source.height+'px'});stage.append(flight);drawChute();flight.getBoundingClientRect();flight.style.transform=`translate(${target.left+target.width/2-source.left-source.width/2}px,${target.top+target.height/2-source.top-source.height/2}px) scale(.8)`;flight.style.opacity='.7';await new Promise(r=>setTimeout(r,570));flight.remove();if(t!==token)return;pendingPrize=null;collecting=false;drawChute();prizes.push(it);drawBag();renderText();tone(950,.16);message('success');if(items.every((a,i)=>!a.ok||found.has(i))){await new Promise(r=>setTimeout(r,350));if(t!==token)return;if(idx+1>=game.rounds.length){$('result').textContent=`Собрано игрушек: ${prizes.length}`;$('finish').classList.remove('hide');busy=true;buttons();return}idx++;loadRound()}else{position();busy=false;buttons()}}
 
 $('left').onclick=()=>move(-1);$('right').onclick=()=>move(1);$('grab').onclick=grab;$('chute').onclick=collectPrize;$('again').onclick=()=>start(0);$('restart').onclick=()=>start(play?0:selected);$('sound').onclick=()=>{game.sound=!game.sound;appearance();changed()};$('mode').onclick=()=>{if(!play){if(game.rounds.some(r=>!r.items.some(i=>i.ok))){status('Отметь хотя бы один верный ответ в каждом раунде.');return}play=true;document.body.classList.add('playmode');$('mode').textContent='К редактору';$('previewtitle').textContent=game.title;start(0)}else{play=false;document.body.classList.remove('playmode');$('mode').textContent='Играть';$('previewtitle').textContent='Предпросмотр игры';start(selected)}};$('save').onclick=save;$('export').onclick=()=>{let blob=new Blob([JSON.stringify(pack(),null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='poimay-ka-game.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};$('import').onclick=()=>$('importfile').click();$('importfile').onchange=async e=>{try{if(!e.target.files[0])return;game=validate(JSON.parse(await e.target.files[0].text()));selected=0;refresh();status('Игра открыта');}catch(err){status('Не удалось открыть игру: '+err.message)}finally{e.target.value=''}};$('reset').onclick=()=>{if(confirm('Создать новую игру? Экспортируй старую игру заранее, если хочешь её сохранить.')){game=sample();game.title='Новая игра';game.rounds=game.rounds.slice(0,1);selected=0;refresh()}};$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else if($('stageShell').requestFullscreen)$('stageShell').requestFullscreen().catch(()=>status('Полноэкранный режим недоступен'))};document.addEventListener('keydown',e=>{if(!play&&($('tools').contains(document.activeElement)||document.activeElement?.closest('.panel')))return;if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement?.tagName)||e.ctrlKey||e.altKey||e.metaKey||!$('finish').classList.contains('hide'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.code==='Space'){e.preventDefault();if(e.code==='Space')grab();else move(e.key==='ArrowLeft'?-1:1)}});
-initialize();
+const library=new Map(),fontLoads=new Map();
+const family=id=>id==='system-ui'?'system-ui':'"'+id+'",system-ui';
+function fontMenu(){
+ const selectedFont=game.type.labels[currentText]?.font||'system-ui';
+ $('fontPick').innerHTML='<optgroup label="Стандартные">'+Object.entries(nativeFonts).map(([v,n])=>option(v,n,selectedFont)).join('')+'</optgroup>'+
+ (library.size?'<optgroup label="Моя библиотека">'+Array.from(library,([id,f])=>option(id,esc(f.name),selectedFont)).join('')+'</optgroup>':'');
+ $('fontSample').style.fontFamily=family(selectedFont)
+}
+function storeFont(id,f){
+ return draftDB().then(db=>new Promise((resolve,reject)=>{
+  const tx=db.transaction('files','readwrite');
+  tx.oncomplete=resolve;tx.onabort=reject;tx.objectStore('files').put(f,id)
+ }))
+}
+async function installFont(id,f,persist){
+ if(!fontLoads.has(id)){
+   const pending=(async()=>{
+     const face=await new FontFace(id,'url("'+f.data+'")').load();
+     document.fonts.add(face);library.set(id,f);
+     if(persist)try{await storeFont(id,f)}catch{$('fontStatus').textContent='Библиотека недоступна. Сохрани игру через экспорт.'}
+   })();
+   fontLoads.set(id,pending)
+ }
+ try{await fontLoads.get(id)}catch(err){fontLoads.delete(id);throw err}
+}
+async function loadLibrary(){
+ try{
+   const db=await draftDB();
+   const entries=await new Promise((resolve,reject)=>{
+     const req=db.transaction('files').objectStore('files').openCursor(IDBKeyRange.bound('font_','font_~'));
+     const rows=[];
+     req.onsuccess=()=>{const c=req.result;if(!c)return resolve(rows);rows.push([c.key,c.value]);c.continue()};
+     req.onerror=reject
+   });
+   await Promise.all(entries.map(([id,f])=>installFont(id,f,false)));
+   fontMenu();renderText()
+ }catch{$('fontStatus').textContent='Не удалось прочитать библиотеку браузера.'}
+}
+function restoreFonts(){
+ for(const [id,f] of Object.entries(game.type.fonts)){
+   if(fontLoads.has(id))continue;
+   installFont(id,f,true).then(()=>{fontMenu();renderText()}).catch(()=>status('Не удалось открыть встроенный шрифт'))
+ }
+}
+function useFont(id,all=false){
+ if(all)game.type.globalFont=id;
+ if(library.has(id))game.type.fonts[id]=library.get(id);
+ for(const [key,p] of Object.entries(game.type.labels))if(all||key===currentText)p.font=id;
+ fontMenu();renderText();changed()
+}
+$('fontFile').onchange=async e=>{
+ const files=[...e.target.files];e.target.value='';
+ for(const file of files){
+   try{
+     const ext=file.name.split('.').pop().toLowerCase();
+     if(!['ttf','otf','woff','woff2'].includes(ext))throw Error();
+     const bytes=await file.arrayBuffer();
+     const hash=await crypto.subtle.digest('SHA-256',bytes);
+     const id='font_'+Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+     const data=await new Promise((resolve,reject)=>{
+       const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;
+       reader.readAsDataURL(new Blob([bytes],{type:'font/'+ext}))
+     });
+     const name=file.name.replace(/\.[^.]+$/,'');
+     $('fontStatus').textContent='Добавлен шрифт «'+name+'»';
+     await installFont(id,{name,data},true);useFont(id)
+   }catch{$('fontStatus').textContent='Не удалось открыть шрифт '+file.name}
+ }
+};
+$('fontPick').onchange=e=>useFont(e.target.value);
+$('allFonts').onclick=()=>useFont($('fontPick').value,true);
+
+let currentText='task',messageId='',textDrag=null;
+const messageKeys=['wrong','hint','missing','success'],endKeys=['finish','result'];
+function textValue(id){
+ if(id==='title')return game.title;
+ if(id==='task')return game.rounds[idx].task;
+ if(id==='bag')return game.bag;
+ return game.type.labels[id].value
+}
+function substitute(value){
+ return value.replaceAll('{раунд}',idx+1).replaceAll('{всего}',game.rounds.length).replaceAll('{счёт}',prizes.length)
+}
+function message(id){messageId=id;$('feedback').textContent=id?substitute(textValue(id)):'';renderText()}
+function anchor(id,p){
+ const m=posSize('machine'),b=posSize('basket'),q=game.look.chute;
+ let {x,y,width}=p,z=1;
+ if(id==='title'||id==='prize'){
+   z=m.zoom;
+   if(!p.moved){
+     x=m.x+(id==='title'?0:(q.x-50)*m.w*.01);
+     y=m.y+(id==='title'?-.404:(q.y-50)*.01-(pendingPrize ? .0034*q.h : 0))*m.h
+   }
+   if(!p.resized)width=id==='title'?.92*m.w:m.w*q.w*.009
+ }else if(id==='bag'||id==='count'){
+   z=b.zoom;
+   if(!p.moved){x=b.x+(id==='count' ? .39*b.w : 0);y=b.y-(id==='count' ? .32 : .42)*b.h}
+   if(!p.resized)width*=z
+ }
+ return {x,y,width,z}
+}
+function renderText(){
+ const layer=$('typeLayer'),editing=$('typePanel').open&&!play&&!busy;
+ const end=!$('finish').classList.contains('hide');
+ const labels=game.type.labels;
+ if(!labels[currentText])currentText='task';
+ const preview=editing&&messageKeys.includes(currentText)?currentText:messageId;
+ layer.classList.toggle('editText',editing);
+ layer.classList.toggle('finalText',end);
+ const visible=new Set();
+ const title=labels.title;
+ $('startTitle').style.fontFamily=family(title.font);
+ $('startTitle').style.fontWeight=title.weight;
+ $('startTitle').style.fontStyle=title.italic?'italic':'normal';
+ $('startTitle').style.color=title.color;
+ $('startTitle').hidden=title.hidden;
+ for(const [id,p] of Object.entries(labels)){
+   const active=editing&&currentText===id;
+   if(p.hidden||end&&!endKeys.includes(id)||!end&&endKeys.includes(id)&&!active)continue;
+   if(messageKeys.includes(id)&&id!==preview)continue;
+   if(id==='count'&&!game.look.basket.closed&&!p.always&&!active)continue;
+   if(id==='title'&&game.look.machine.img&&!p.always&&!active)continue;
+   if(id==='bag'&&game.look.basket.noTitle||id==='prize'&&game.look.chute.noTitle)continue;
+   visible.add(id);
+   let el=$('caption-'+id);
+   if(!el){el=document.createElement('div');el.id='caption-'+id;el.dataset.caption=id;layer.append(el)}
+   const {x,y,width,z}=anchor(id,p);
+   const unit=v=>v*z/10+'cqw';
+   el.className='caption'+(active?' activeText':'')+(id==='task'&&!p.moved?' top':'');
+   let value=substitute(textValue(id));
+   if(id==='title'&&!p.edited)value='✦ '+value.toUpperCase()+' ✦';
+   if(id==='task'&&!value)value='Поймай игрушку';
+   el.textContent=value;
+   const fill=p.picture?'url("'+p.picture+'") '+p.fill:
+     id==='title'&&p.fill==='#ffdf89'?'linear-gradient(#fff9c9,#ffdc87)':p.fill;
+   Object.assign(el.style,{left:x+'%',top:y+'%',width:width+'%',fontFamily:family(p.font),
+    color:p.color,fontSize:unit(p.size),fontWeight:p.weight,fontStyle:p.italic?'italic':'normal',
+    lineHeight:p.leading,letterSpacing:unit(p.spacing),textAlign:p.align,
+    webkitTextStroke:unit(2*p.outline)+' '+p.edge,
+    textShadow:p.shadow?[unit(p.offsetX),unit(p.offsetY),unit(p.blur),p.shade].join(' '):'none',
+    padding:p.backdrop?unit(p.padding+p.border):'0'
+   });
+   el.style.setProperty('--back',fill);
+   el.style.setProperty('--frame',unit(p.border)+' solid '+p.line);
+   el.style.setProperty('--round',unit(p.radius));
+   el.style.setProperty('--alpha',p.backdrop?p.alpha/100:0);
+   if(id==='task'){
+     const schema=$('task').querySelector('.schema');
+     if(schema)el.append(schema.cloneNode(true))
+   }
+   if(id==='round'&&!p.moved&&$('caption-task')&&!labels.task.hidden){
+     const t=rectPct($('caption-task'),stageEl);
+     el.style.top=t.y+t.h+1+p.size*p.leading/11.25+'%'
+   }
+   if(active)for(const side of [-1,1]){
+     const h=document.createElement('i');h.dataset.side=side;h.style.left=side<0?'0':'100%';el.append(h)
+   }
+ }
+ for(const el of [...layer.children])if(!visible.has(el.dataset.caption))el.remove()
+}
+
+const textProp=()=>game.type.labels[currentText];
+const controlsMap={};
+function textInput(box,k,label,kind='range',step=1){
+ const l=document.createElement('label');l.className='field';
+ const a=document.createElement(kind==='select'?'select':'input');controlsMap[k]=a;
+ if(kind==='select')a.innerHTML=['Слева','По центру','Справа','По ширине'].map((v,i)=>option(['left','center','right','justify'][i],v,'')).join('');
+ else a.type=kind;
+ if(kind==='range'){
+   [a.min,a.max]=textRanges[k];a.step=step;
+   l.append(label,document.createElement('output'),a)
+ }else if(kind==='checkbox')l.append(a,' '+label);
+ else {l.append(label,a);if(kind==='color')l.classList.add('swatch')}
+ $(box).append(l);
+ a.oninput=()=>{
+   const p=textProp();
+   if(['x','y'].includes(k))detachText();
+   if(k==='width')p.resized=true;
+   p[k]=kind==='checkbox'?a.checked:kind==='range'?+a.value:a.value;
+   if(k==='hidden'){
+     if(currentText==='prize'||currentText==='bag'){
+       game.look[currentText==='bag'?'basket':'chute'].noTitle=p.hidden;
+       p.hidden=false;drawLook()
+     }
+     if(!a.checked&&['count','title'].includes(currentText))p.always=true
+   }
+   renderText();syncType();changed()
+ }
+}
+textInput('typeFlags','hidden','Скрыть надпись','checkbox');
+textInput('typeFlags','always','Показывать и с собственным корпусом','checkbox');
+textInput('typeStyle','size','Размер','range',.5);
+textInput('typeStyle','color','Цвет','color');
+textInput('typeStyle','weight','Жирность','range',50);
+textInput('typeStyle','italic','Курсив','checkbox');
+textInput('typeStyle','spacing','Между буквами','range',.1);
+textInput('typeStyle','leading','Между строками','range',.05);
+textInput('typeStyle','align','Выравнивание','select');
+textInput('typeEffects','outline','Толщина обводки','range',.25);
+textInput('typeEffects','edge','Цвет обводки','color');
+textInput('typeEffects','shadow','Тень','checkbox');
+textInput('typeEffects','shade','Цвет тени','color');
+textInput('typeEffects','offsetX','Смещение по горизонтали');
+textInput('typeEffects','offsetY','Смещение по вертикали');
+textInput('typeEffects','blur','Размытие');
+textInput('typeBack','backdrop','Включить подложку','checkbox');
+textInput('typeBack','fill','Цвет фона','color');
+textInput('typeBack','alpha','Непрозрачность');
+textInput('typeBack','radius','Скругление');
+textInput('typeBack','line','Цвет рамки','color');
+textInput('typeBack','border','Толщина рамки','range',.5);
+textInput('typeBack','padding','Внутренний отступ');
+textInput('typePos','x','По горизонтали','range',.1);
+textInput('typePos','y','По вертикали','range',.1);
+textInput('typePos','width','Ширина','range',.1);
+function currentBox(){
+ const el=$('caption-'+currentText);
+ if(!el)return anchor(currentText,textProp());
+ const r=rectPct(el,stageEl);
+ return {x:r.x+r.w/2,y:r.y+r.h/2,width:r.w}
+}
+function detachText(){
+ const p=textProp();
+ if(!p.moved){const {x,y}=currentBox();Object.assign(p,{x,y,moved:true})}
+}
+function syncType(){
+ const p=textProp(),values={...p,...currentBox()};
+ if(currentText==='prize')values.hidden=game.look.chute.noTitle;
+ if(currentText==='bag')values.hidden=game.look.basket.noTitle;
+ for(const [k,a] of Object.entries(controlsMap)){
+   if(a.type==='checkbox')a.checked=values[k];
+   else a.value=values[k];
+   if(a.type==='range')a.previousElementSibling.value=Number((+a.value).toFixed(2))+(['x','y','width','alpha'].includes(k)?'%':'')
+ }
+ const l=controlsMap.always.parentElement;
+ l.hidden=!['count','title'].includes(currentText);
+ l.lastChild.textContent=currentText==='count'?' Показывать и при видимых игрушках':' Показывать и с собственным корпусом';
+ $('removeBack').disabled=!p.picture;
+ $('fontSample').textContent=substitute(textValue(currentText)).slice(0,55)||'Аа Бб Вв · 123';
+ $('fontSample').style.fontStyle=p.italic?'italic':'normal';
+ $('fontSample').style.fontWeight=p.weight
+}
+function editText(id){
+ currentText=game.type.labels[id]?id:'task';
+ $('textPick').innerHTML=Object.entries(game.type.labels).map(([key,v])=>option(key,esc(labelDefs[key]?.[0]||'Текст · '+v.value.slice(0,22)),currentText)).join('');
+ $('dropText').hidden=!currentText.startsWith('extra');
+ $('wording').maxLength=({title:100,bag:80,task:300})[currentText]||2000;
+ $('wording').value=textValue(currentText);
+ fontMenu();renderText();syncType()
+}
+$('typePanel').ontoggle=()=>{
+ if($('typePanel').open){
+   if(focused){$('section-'+groupOf(focused)).open=false;focused='';drawBag();guide()}
+   editText(currentText)
+ }else renderText()
+};
+$('textPick').onchange=e=>editText(e.target.value);
+$('wording').oninput=e=>{
+ const value=e.target.value,id=currentText;
+ if(id==='task')game.rounds[idx].task=value;
+ else if(id==='title'||id==='bag')game[id]=value;
+ else textProp().value=value;
+ textProp().edited=true;
+ const input=document.querySelector(id==='task'?'[data-r="task"]':'[data-g="'+id+'"]');
+ if(input)input.value=value;
+ if(id.startsWith('extra'))$('textPick').selectedOptions[0].textContent='Текст · '+value.slice(0,22);
+ renderText();syncType();changed()
+};
+for(const key of ['раунд','всего','счёт']){
+ const b=document.createElement('button');b.textContent='{'+key+'}';
+ b.onclick=()=>{const t=$('wording');t.setRangeText(b.textContent,t.selectionStart,t.selectionEnd,'end');t.value=t.value.slice(0,t.maxLength);t.dispatchEvent(new Event('input'));t.focus()};
+ $('tokens').append(b)
+}
+$('addText').onclick=()=>{
+ const id='extra'+Date.now(),p=typography({labels:{[id]:{}}}).labels[id];
+ p.font=game.type.globalFont||'system-ui';game.type.labels[id]=p;editText(id);changed()
+};
+$('dropText').onclick=()=>{
+ if(!currentText.startsWith('extra'))return;
+ delete game.type.labels[currentText];editText('task');changed()
+};
+$('backFile').onchange=async e=>{
+ const f=e.target.files[0],p=textProp();e.target.value='';if(!f)return;
+ try{p.picture=await readImage(f,1000);p.backdrop=true;renderText();syncType();changed()}
+ catch{status('Не удалось открыть подложку')}
+};
+$('removeBack').onclick=()=>{textProp().picture='';renderText();syncType();changed()};
+$('autoText').onclick=()=>{
+ const d=typography({labels:{[currentText]:{}}}).labels[currentText];
+ Object.assign(textProp(),{x:d.x,y:d.y,width:d.width,moved:false,resized:false});renderText();syncType();changed()
+};
+$('defaultStyle').onclick=()=>{
+ const {value,edited}=textProp();
+ game.type.labels[currentText]={...typography({labels:{[currentText]:{}}}).labels[currentText],value,edited};
+ editText(currentText);changed()
+};
+$('typeLayer').onpointerdown=e=>{
+ const el=e.target.closest('.caption');
+ if(!el||e.button!==0||play||busy||textDrag)return;
+ const side=Number(e.target.dataset.side);
+ e.preventDefault();$('typeLayer').setPointerCapture(e.pointerId);
+ editText(el.dataset.caption);
+ textDrag={side,pointer:e.pointerId,x:e.clientX,y:e.clientY,box:currentBox(),p:textProp()}
+};
+$('typeLayer').onpointermove=e=>{
+ const a=textDrag;
+ if(!a||e.pointerId!==a.pointer||play||busy||a.p!==textProp())return;
+ const dx=(e.clientX-a.x)*100/stageEl.clientWidth,dy=(e.clientY-a.y)*100/stageEl.clientHeight;
+ const {p,box}=a;
+ if(a.side){p.resized=true;p.width=clamp(box.width+2*dx*a.side,3,100)}
+ else{p.moved=true;p.x=clamp(box.x+dx,0,100);p.y=clamp(box.y+dy,0,100)}
+ renderText();syncType();changed()
+};
+$('typeLayer').onlostpointercapture=()=>textDrag=null;
+new ResizeObserver(()=>renderText()).observe(stageEl);
+
+initialize().then(loadLibrary);
 </script></body></html>
