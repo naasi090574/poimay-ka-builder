@@ -278,6 +278,15 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
 #accountNote{font-size:14px}
 #account [hidden]{display:none}
 #account .row{flex-wrap:wrap}
+#keyAlignment{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+#keyAlignment h3{margin:0 0 10px;font-size:15px}
+#keyAlignment .row{gap:6px;flex-wrap:wrap}
+#keyAlignment .row button{flex:1 0 100%;padding:7px}
+#keyOrder,#keyHint{margin:8px 0;color:var(--teal)}
+.keyMeasure{display:grid;grid-template-columns:minmax(0,1fr) 83px auto;align-items:center;gap:3px 4px;margin:9px 0;font-size:13px;font-weight:650}
+.keyMeasure input[type=number]{width:100%;min-width:0;padding:4px 3px;text-align:right;font-size:13px;color:var(--teal)}
+.keyMeasure span{color:var(--teal)}
+.keyMeasure input[type=range]{grid-column:1/-1;width:100%;min-width:0;margin:0}
 </style></head><body><header><div><h1>Поймай-ка! <span style="color:#087f85">✦</span></h1><small>Мастерская логопеда · конструктор автомата</small></div><div class="toolbar"><button id="mode" class="primary">Играть</button><button id="preview">Предпросмотр</button><button id="cabinet">Личный кабинет</button><button id="myGames">Мои игры</button><button id="save">Сохранить</button><button id="export">Экспорт игры</button><button id="import">Открыть файл</button><input id="importfile" class="hide" type="file" accept=".json,application/json"><button id="reset">Новая игра</button></div><div class="notice"><div id="status" role="status">Черновик хранится в этом браузере</div><div id="cloudStatus" role="status"></div></div></header><main class="layout"><aside class="panel"><h2>Настройки игры</h2><div id="design"></div><details id="typePanel">
 <summary>Текст и шрифты</summary>
 <label class="field">Надпись<select id="textPick"></select></label>
@@ -401,12 +410,15 @@ const boxDefaults={
 };
 const parentOf=id=>id==='drop'?'window':id==='bag'?'basket':['chute','window'].includes(id)?'machine':null;
 function readLook(source={},safe=()=> ''){
- const result={};
+ const result={alignment:defaults({main:['',10,500,100],utility:['',10,500,100]},source?.alignment)};
  for(const [id,[x,y,w,h]] of Object.entries(boxDefaults)){
    const a=source?.[id]||{},zone=!!parentOf(id);
    const p=result[id]=defaults({x:['',0,100,x],y:['',0,100,y]},a);
    if(zone)Object.assign(p,defaults({w:['',5,100,w],h:['',5,100,h]},a));
-   else Object.assign(p,{img:safe(a.img)},defaults({scale:['',25,keys.includes(id)?300:200,100]},a));
+   else{
+     const detached=keys.includes(id)&&(keys.indexOf(id)>=3||a.linked===false);
+     Object.assign(p,{img:safe(a.img)},defaults({scale:['',detached?6.25:25,detached?600:keys.includes(id)?300:200,100]},a))
+   }
    if(keys.includes(id))Object.assign(p,{hidden:!!a.hidden,linked:keys.indexOf(id)<3&&a.linked!==false},defaults({opacity:['',0,100,0]},a));
    if(id==='drop')Object.assign(p,{plain:a.plain==null?!!source?.machine?.img:!!a.plain},defaults({targetX:['',0,100,50],targetY:['',0,100,55],depth:['',0,100,70]},a));
    if(id==='chute')Object.assign(p,defaults({toySize:['',5,100,82],toyX:['',0,100,50],toyY:['',0,100,65]},a));
@@ -709,9 +721,6 @@ function decorate(id){
  }
 }
 function drawLook(){
- const sizes=keys.slice(0,3).map(k=>game.look[k].scale);
- showFields('keyScale',{all:sizes[0]});
- if(new Set(sizes).size>1)$('keyScale').querySelector('output').value='разные';
  for(const id in names)decorate(id);
  const {basket,chute}=game.look;
  $('basket').classList.toggle('plain',basket.plain);
@@ -724,7 +733,7 @@ function drawLook(){
  $('sound').setAttribute('aria-pressed',String(game.sound));
  $('soundIcon').textContent=game.sound?'🔊':'🔇';
  $('sound').title=game.sound?'Выключить звук':'Включить звук';
- drawBag();guide();renderText()
+ drawBag();guide();renderText();keyAlign.sync()
 }
 function rectPct(el,base){
  const r=el.getBoundingClientRect(),b=base.getBoundingClientRect();
@@ -758,6 +767,7 @@ function activateObject(id){
  const g=groupOf(id);
  for(const group in groups)$('section-'+group).open=group===g;
  $('which-'+g).value=id;
+ if(g==='buttons')keyAlign.choose(id);
  fields(id);drawBag();guide()
 }
 function changeLook(){
@@ -772,12 +782,13 @@ function setProperty(id,k,v){
 }
 function detach(id){
  const p=game.look[id],b=posSize(id);
- if(p.linked)Object.assign(p,{linked:false,x:b.x,y:b.y,scale:clamp(b.zoom*100,25,300)})
+ if(p.linked)Object.assign(p,{linked:false,x:b.x,y:b.y,scale:clamp(b.zoom*100,6.25,600)})
 }
 function syncFields(id){
  const p=game.look[id],b=posSize(id);
  showFields('props-'+groupOf(id),{...p,x:b.x,y:b.y});
  const box=$('props-'+groupOf(id));
+ if(keys.includes(id))keyAlign.updateIndividual(box,id,b);
  for(const el of box.querySelectorAll('[data-field]')){
    const k=el.dataset.field;
    if(k==='x'||k==='y')el.previousElementSibling.value=Math.round(b[k])+'%';
@@ -819,7 +830,11 @@ function renderFields(id){
  const spec={x:['По горизонтали',0,100],y:['По вертикали',0,100]};
  if(parentOf(id))Object.assign(spec,{w:['Ширина',5,100],h:['Высота',5,100]});
  else spec.scale=['Масштаб',25,keys.includes(id)?300:200];
- if(keys.includes(id))spec.opacity=['Прозрачность',0,100];
+ if(keys.includes(id)){
+  if(!p.linked)spec.scale=['Масштаб',6.25,600];
+  keyAlign.individual(box,id,spec);
+  spec.opacity=['Прозрачность',0,100]
+ }
  if(id==='drop')Object.assign(spec,{targetX:['Точка сброса по горизонтали',0,100],targetY:['Точка сброса по вертикали',0,100],depth:['Глубина опускания захвата',0,100]});
  if(id==='chute')Object.assign(spec,{toySize:['Размер игрушки',5,100],toyX:['Игрушка по горизонтали',0,100],toyY:['Игрушка по вертикали',0,100]});
  sliders(box.id,spec,(k,v)=>setProperty(id,k,v));
@@ -852,11 +867,6 @@ for(const [g,list] of Object.entries(groups)){
    else if(!d.open&&focused&&groupOf(focused)===g){focused='';drawBag();guide()}
  }
 }
-sliders('keyScale',{all:['Масштаб трёх игровых кнопок',25,300,100]},(_,value)=>{
- if(busy)start(selected);
- for(const id of keys.slice(0,3))game.look[id].scale=value;
- showFields('keyScale',{all:value});changeLook();if(focused)syncFields(focused)
-});
 $('section-buttons').append($('keyScale'));
 function setupObjects(){
  for(const id in names){
@@ -896,6 +906,10 @@ stageEl.addEventListener('pointerdown',e=>{
  const parent=parentOf(id),rect=(parent?$(parent):stageEl).getBoundingClientRect();
  const b={...posSize(id)};
  gesture={id,pointer:e.pointerId,x:e.clientX,y:e.clientY,b,rect,sx:+e.target.dataset.sx,sy:+e.target.dataset.sy};
+ if(e.shiftKey&&keys.includes(id)&&!gesture.sx){
+  gesture.keyGroup=keyAlign.dragStart(id);
+  if(!gesture.keyGroup)gesture=null
+ }
 },true);
 stageEl.addEventListener('pointermove',e=>{
  const a=gesture;
@@ -903,19 +917,20 @@ stageEl.addEventListener('pointermove',e=>{
  if(!a.moved){
    if(Math.hypot(e.clientX-a.x,e.clientY-a.y)<4)return;
    stageEl.setPointerCapture(e.pointerId);
-   if(!a.sx)detach(a.id);
+   if(!a.sx&&!a.keyGroup)detach(a.id);
    a.scale=game.look[a.id].scale;
    a.moved=blockClick=true
  }
  const {id,b,sx,sy,rect}=a,p=game.look[id];
  const dx=(e.clientX-a.x)*100/rect.width,dy=(e.clientY-a.y)*100/rect.height;
+ if(a.keyGroup){keyAlign.drag(a.keyGroup,dx,dy);return}
  if(!sx){p.x=b.x+dx;p.y=b.y+dy}
  else if(parentOf(id)){
    p.w=clamp(b.w+sx*dx,5,100);p.h=clamp(b.h+sy*dy,5,100);
    p.x=b.x+sx*(p.w-b.w)/2;p.y=b.y+sy*(p.h-b.h)/2
  }else{
    const factor=1+2*(dx*sx*b.w+dy*sy*b.h)/(b.w*b.w+b.h*b.h);
-   p.scale=clamp(a.scale*factor,25,keys.includes(id)?300:200)
+   p.scale=keys.includes(id)&&!p.linked?clamp(a.scale*factor,6.25,600):clamp(a.scale*factor,25,keys.includes(id)?300:200)
  }
  changeLook();syncFields(id)
 });
@@ -1832,6 +1847,7 @@ $('typeLayer').onlostpointercapture=()=>textDrag=null;
 new ResizeObserver(()=>renderText()).observe(stageEl);
 
 </script>
+<script src="button-alignment.js?v=1"></script>
 <script src="cloud.js?v=3"></script>
 <script src="games.js?v=4"></script>
 <script>initialize();
