@@ -269,7 +269,15 @@ body:not(.playmode) #tools[hidden]{visibility:hidden}
 .gameCard .filelabel{font-size:12px}
 #gamesNotice{font-size:13px;overflow-wrap:anywhere;user-select:all}
 @media(max-width:600px){.gameCard{grid-template-columns:minmax(0,1fr)}.gameCard .cover{max-width:180px}.libraryHead{padding:10px}#gameList{padding:8px}}
-</style></head><body><header><div><h1>Поймай-ка! <span style="color:#087f85">✦</span></h1><small>Мастерская логопеда · конструктор автомата</small></div><div class="toolbar"><button id="mode" class="primary">Играть</button><button id="preview">Предпросмотр</button><button id="myGames">Мои игры</button><button id="save">Сохранить</button><button id="export">Экспорт игры</button><button id="import">Открыть файл</button><input id="importfile" class="hide" type="file" accept=".json,application/json"><button id="reset">Новая игра</button></div><div class="notice" id="status" role="status">Черновик хранится в этом браузере</div></header><main class="layout"><aside class="panel"><h2>Настройки игры</h2><div id="design"></div><details id="typePanel">
+#account{width:min(420px,94vw);padding:22px;border:0;border-radius:18px;color:inherit}
+#account::backdrop{background:#18314988}
+#account h2{margin:0 auto 0 0;font-size:19px}
+#account input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px}
+#accountNote,#cloudStatus{overflow-wrap:anywhere;color:var(--teal)}
+#accountNote{font-size:14px}
+#account [hidden]{display:none}
+#account .row{flex-wrap:wrap}
+</style></head><body><header><div><h1>Поймай-ка! <span style="color:#087f85">✦</span></h1><small>Мастерская логопеда · конструктор автомата</small></div><div class="toolbar"><button id="mode" class="primary">Играть</button><button id="preview">Предпросмотр</button><button id="cabinet">Личный кабинет</button><button id="myGames">Мои игры</button><button id="save">Сохранить</button><button id="export">Экспорт игры</button><button id="import">Открыть файл</button><input id="importfile" class="hide" type="file" accept=".json,application/json"><button id="reset">Новая игра</button></div><div class="notice"><div id="status" role="status">Черновик хранится в этом браузере</div><div id="cloudStatus" role="status"></div></div></header><main class="layout"><aside class="panel"><h2>Настройки игры</h2><div id="design"></div><details id="typePanel">
 <summary>Текст и шрифты</summary>
 <label class="field">Надпись<select id="textPick"></select></label>
 <div class="row"><button id="addText" class="small">+ Свой текст</button><button id="dropText" class="small danger">Удалить</button></div>
@@ -361,11 +369,20 @@ body:not(.playmode) #tools[hidden]{visibility:hidden}
 <div class="row"><button id="replacePic" class="small"></button><button id="removePic" class="small danger">Удалить изображение</button><button id="restore" class="small">Сбросить положение, размер и поворот</button></div>
 </div><p class="muted note"><span class="editTip">Выбери игрушку на поле и перетащи её мышкой. </span>Управление: стрелки на автомате или клавиши ← →, захват — красная кнопка или пробел. Нажми на игрушку в отсеке «Приз», чтобы забрать её. В редакторе выбирай раунд, чтобы проверить его.</p></div></section></main>
 <div id="viewerMessage" role="status">Загружаем игру…</div>
+<dialog id="account" aria-labelledby="accountTitle">
+<div class="row"><h2 id="accountTitle">Личный кабинет</h2><button class="small" id="closeAccount">Закрыть</button></div>
+<p role="status" id="accountNote"></p>
+<form id="accountForm">
+<label class="field">Электронная почта<input type="email" id="email" required autocomplete="username"></label>
+<label class="field">Пароль<input id="password" type="password" required minlength="6" autocomplete="current-password"></label>
+<div class="row"><button class="primary" type="submit">Войти</button><button type="button" id="signup">Регистрация</button></div>
+</form>
+<div id="signedIn" hidden><div class="row"><button id="sync" class="primary">Синхронизировать</button><button id="transfer">Перенести местные игры</button><button id="signout">Выйти</button></div></div>
+</dialog>
 <dialog id="games" aria-labelledby="gamesTitle">
  <div class="libraryHead">
   <div class="row"><h2 id="gamesTitle">Мои игры</h2><button id="newGame" class="primary small">+ Новая игра</button><button id="closeGames" class="small">Закрыть</button></div>
-  <p class="muted">Игры и изображения хранятся в этом браузере. Для резервной копии используй «Экспорт игры».</p>
-  <p class="muted"><strong>Публикация локальная.</strong> Ссылки работают только в этом профиле браузера. Для общего доступа и встраивания в Genially потребуется облачное хранилище.</p>
+  <p class="muted" id="storageHint"></p>
   <p id="gamesNotice" role="status"></p>
  </div>
  <div id="gameList"></div>
@@ -1443,7 +1460,7 @@ async function collectPrize(){if(!pendingPrize||collecting)return;let t=token,it
 $('left').onclick=()=>move(-1);$('right').onclick=()=>move(1);$('grab').onclick=grab;$('chuteToy').onclick=collectPrize;$('again').onclick=()=>start(0);$('restart').onclick=()=>start(play?0:selected);$('sound').onclick=()=>{game.sound=!game.sound;appearance();changed()};let settingsTop=0;
 $('mode').onclick=()=>{if(!play){settingsTop=settingsPane.scrollTop;if(game.rounds.some(r=>!r.items.some(i=>i.ok))){status('Отметь хотя бы один верный ответ в каждом раунде.');return}play=true;document.body.classList.add('playmode');$('mode').textContent='К редактору';$('previewtitle').textContent=game.title;start(0)}else{play=false;document.body.classList.remove('playmode');$('mode').textContent='Играть';$('previewtitle').textContent='Предпросмотр игры';start(selected);settingsPane.scrollTop=settingsTop}};$('save').onclick=save;$('export').onclick=()=>{let blob=new Blob([JSON.stringify(pack(),null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='poimay-ka-game.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};$('import').onclick=()=>$('importfile').click();$('importfile').onchange=async e=>{try{if(!e.target.files[0])return;const data=validate(JSON.parse(await e.target.files[0].text()));await createGame(data);status('Игра открыта');}catch(err){status('Не удалось открыть игру: '+err.message)}finally{e.target.value=''}};
 $('reset').onclick=()=>runAction(newGame);
-;$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else if($('stageShell').requestFullscreen)$('stageShell').requestFullscreen().catch(()=>status('Полноэкранный режим недоступен'))};document.addEventListener('keydown',e=>{if($('games').open||viewing&&!document.documentElement.classList.contains('loaded'))return;if(!play&&($('tools').contains(document.activeElement)||document.activeElement?.closest('.panel')))return;if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement?.tagName)||e.ctrlKey||e.altKey||e.metaKey||!$('finish').classList.contains('hide'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.code==='Space'){e.preventDefault();if(e.code==='Space')grab();else move(e.key==='ArrowLeft'?-1:1)}});
+;$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else if($('stageShell').requestFullscreen)$('stageShell').requestFullscreen().catch(()=>status('Полноэкранный режим недоступен'))};document.addEventListener('keydown',e=>{if($('games').open||$('account').open||viewing&&!document.documentElement.classList.contains('loaded'))return;if(!play&&($('tools').contains(document.activeElement)||document.activeElement?.closest('.panel')))return;if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement?.tagName)||e.ctrlKey||e.altKey||e.metaKey||!$('finish').classList.contains('hide'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.code==='Space'){e.preventDefault();if(e.code==='Space')grab();else move(e.key==='ArrowLeft'?-1:1)}});
 const library=new Map(),fontLoads=new Map();
 const family=id=>id==='system-ui'?'system-ui':'"'+id+'",system-ui';
 function fontCards(){
@@ -1814,6 +1831,7 @@ $('typeLayer').onlostpointercapture=()=>textDrag=null;
 new ResizeObserver(()=>renderText()).observe(stageEl);
 
 </script>
-<script src="games.js?v=1"></script>
+<script src="cloud.js?v=3"></script>
+<script src="games.js?v=3"></script>
 <script>initialize();
 </script></body></html>

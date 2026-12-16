@@ -18,7 +18,10 @@ function write(apply){
   try{apply(tx.objectStore('files'))}catch(err){tx.abort();reject(err)}
  })
 }
-function catalog(){
+async function catalog(){
+ return (await allGames()).filter(g=>(g.owner||null)===cloud.owner())
+}
+function allGames(){
  return new Promise((resolve,reject)=>{
   const req=gameDB.transaction('files').objectStore('files').getAll(IDBKeyRange.bound(metaKey(''),metaKey('~')));
   req.onsuccess=()=>resolve(req.result.sort((a,b)=>b.modified-a.modified));
@@ -27,17 +30,17 @@ function catalog(){
 }
 function record(title,source={}){
  const now=Date.now();
- return {id:uid(),title:title||'Новая игра',comment:source.comment||'',cover:source.cover||'',created:now,modified:now}
+ return {id:uid(),owner:cloud.owner(),revision:uid(),title:title||'Новая игра',comment:source.comment||'',cover:source.cover||'',created:now,modified:now}
 }
 function insert(store,info,data,active){
  store.add(info,metaKey(info.id));store.add(data,dataKey(info.id));
- if(active)store.put(info.id,'active-game')
+ if(active)store.put(info.id,cloud.activeKey())
 }
 function patch(store,id,changes){
  const req=store.get(metaKey(id));
  req.onsuccess=()=>{
   if(!req.result){store.transaction.abort();return}
-  store.put({...req.result,...changes,modified:Date.now()},metaKey(id))
+  store.put({...req.result,...changes,revision:uid(),starter:false,modified:Date.now()},metaKey(id))
  }
 }
 function notice(text){
@@ -58,7 +61,7 @@ function save(){
   patch(store,id,{})
  });
  writing=task.then(()=>{
-  if(id===currentId){dirty=false;saved()}
+  if(id===currentId){dirty=false;saved();cloud.schedule()}
   return true
  },()=>{dirty=true;status('Игра не сохранена. Проверь память браузера или экспортируй игру.');return false});
  return writing
@@ -69,20 +72,25 @@ async function flush(){
 async function initialize(){
  document.body.inert=true;
  try{
+  if(viewing&&viewerParams.has('game')){await loadPlayer();return}
   gameDB=await draftDB();
   if(viewing){await loadPlayer();return}
-  const games=await catalog(),active=await read('active-game');
+  cloud.setup();
+  if(cloud.owner())try{await cloud.sync()}catch(err){cloud.display('Локальные данные · '+err.message)}
+  const entries=await catalog(),active=await read(cloud.activeKey());
+  const games=entries.some(g=>!g.starter)?entries.filter(g=>!g.starter):entries;
   if(games.length){
    currentId=games.find(g=>g.id===active)?.id||games[0].id;
    game=validate(await read(dataKey(currentId)))
   }else{
-   const marker=localStorage.getItem(draftKey);
+   const marker=cloud.owner()||await read('legacy-checked')||(await allGames()).length?null:localStorage.getItem(draftKey);
    const legacy=marker===largeDraft?await read(draftKey):marker;
    if(legacy)game=validate(JSON.parse(legacy));
-   const info=record(game.title);
+   const info=record(game.title);info.starter=!legacy;
    await write(store=>insert(store,info,pack(),true));
    currentId=info.id
   }
+  await write(store=>store.put(true,'legacy-checked'));
   // Old preview copies are disposable. Published snapshots have a separate key.
   await write(store=>store.delete(IDBKeyRange.bound('preview:','preview:'+(Date.now()-86400000))));
   editor();start(0);loadLibrary()
@@ -90,7 +98,7 @@ async function initialize(){
   if(viewing)$('viewerMessage').textContent=err.message||'Не удалось открыть игру.';
   else{
    currentId=null;
-   try{const raw=localStorage.getItem(draftKey);if(raw&&raw!==largeDraft)game=validate(JSON.parse(raw))}catch{}
+
    editor();start(0);status('Не удалось открыть библиотеку. Исходный черновик сохранён. Используй экспорт.')
   }
  }finally{document.body.inert=false}
@@ -104,7 +112,7 @@ async function createGame(value){
  await flush();
  const info=record(value.title);
  await write(store=>insert(store,info,value,true));
- activate(info.id,value)
+ activate(info.id,value);cloud.schedule()
 }
 function blankGame(){
  const result=sample();result.title='Новая игра';result.rounds=result.rounds.slice(0,1);return result
@@ -113,7 +121,7 @@ function newGame(){return createGame(blankGame())}
 async function editGame(id){
  await flush();
  const value=validate(await read(dataKey(id)));
- await write(store=>store.put(id,'active-game'));
+ await write(store=>store.put(id,cloud.activeKey()));
  activate(id,value)
 }
 function playable(data){
@@ -134,31 +142,21 @@ async function previewGame(id){
   tab.location.replace(playerURL('preview',key))
  }catch(err){tab.close();throw err}
 }
-// Publication adapter. A future remote provider must upload resources with
-// permission, keep the same publication ID and resolve it in the player.
-// Local drafts, private covers and comments never enter the publication payload.
 const publications={
  key:id=>'publication:'+id,
- url:id=>playerURL('local',id),
+ url:id=>'https://naasi090574.github.io/poimay-ka-builder/player.html?game='+encodeURIComponent(id),
  load(id){return read(this.key(id))},
- async publish(id){
-  const data=await read(dataKey(id));playable(data);
-  const date=Date.now();
-  await write(store=>{store.put(data,this.key(id));patch(store,id,{published:date})})
- },
- async remove(id){
-  await write(store=>{store.delete(this.key(id));patch(store,id,{published:null})})
- }
+ publish:cloud.publish,remove:cloud.remove
 };
 async function loadPlayer(){
  const preview=viewerParams.get('preview'),id=viewerParams.get('local');
- const data=preview&&/^\d{13}-[\da-f-]{36}$/.test(preview)?await read('preview:'+preview):
+ const data=viewerParams.has('game')?await cloud.publicGame(viewerParams.get('game')):preview&&/^\d{13}-[\da-f-]{36}$/.test(preview)?await read('preview:'+preview):
   id&&/^[\da-f-]{36}$/.test(id)?await publications.load(id):null;
  if(!data)throw Error(preview?'Предпросмотр недоступен. Открой его заново из редактора.':'Локальная игра недоступна. Открой ссылку в том же профиле браузера или проверь публикацию.');
  game=validate(data);playable(game);
  play=true;document.body.classList.add('playmode');
  document.title=game.title;
- await Promise.all(Object.entries(game.type.fonts).map(([id,f])=>installFont(id,f,false)));
+ await Promise.allSettled(Object.entries(game.type.fonts).map(([id,f])=>installFont(id,f,false)));
  editor();start(0);
  document.documentElement.classList.add('loaded');
  parent.postMessage({type:'poimay-ready',title:game.title},location.origin==='null'?'*':location.origin)
@@ -166,24 +164,26 @@ async function loadPlayer(){
 async function duplicateGame(info){
  const data=await read(dataKey(info.id)),copy=record(info.title+' — копия',info);
  await write(store=>insert(store,copy,data,false));
- await showGames();$('gameList').scrollTop=0
+ cloud.schedule();await showGames();$('gameList').scrollTop=0
 }
 async function deleteGame(info){
- if(!confirm('Удалить игру «'+info.title+'» вместе с её локальной публикацией?'))return;
+ if(!confirm('Удалить игру «'+info.title+'» и её публикацию на всех устройствах?'))return;
+ await cloud.erase(info);
  const remaining=(await catalog()).filter(g=>g.id!==info.id);
  const next=remaining[0]||record('Новая игра');
  const value=remaining.length?validate(await read(dataKey(next.id))):blankGame();
  await write(store=>{
   for(const key of [metaKey(info.id),dataKey(info.id),publications.key(info.id)])store.delete(key);
   if(!remaining.length)insert(store,next,value,true);
-  else if(currentId===info.id)store.put(next.id,'active-game')
+  else if(currentId===info.id)store.put(next.id,cloud.activeKey())
  });
  if(currentId===info.id)activate(next.id,value);
+ if(!remaining.length)cloud.schedule();
  await showGames()
 }
-async function copyLocal(text){
- try{await navigator.clipboard.writeText(text);notice('Скопировано. Это локальная версия. Для общего доступа потребуется облако.')}
- catch{notice('Скопируй вручную (локальная версия): '+text)}
+async function copyPublished(text){
+ try{await navigator.clipboard.writeText(text);notice('Скопировано.')}
+ catch{notice('Скопируй вручную · '+text)}
 }
 const formatDate=ms=>new Date(ms).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
 function gameCard(info){
@@ -206,7 +206,7 @@ function gameCard(info){
  dates();cover();
  function update(fields){
   Object.assign(info,fields,{modified:Date.now()});dates();
-  return write(store=>patch(store,id,fields))
+  return write(store=>patch(store,id,fields)).then(()=>cloud.schedule())
  }
  title.oninput=()=>runAction(()=>update({title:title.value.trim()||'Без названия'}));
  title.onblur=()=>title.value=info.title;
@@ -228,24 +228,45 @@ function gameCard(info){
  button('.actions','Дублировать',()=>duplicateGame(info));
  button('.actions','Удалить',()=>deleteGame(info),'danger');
  const state=find('.state');
- state.textContent=info.published?'Опубликована локально · '+formatDate(info.published)+' · ':'Не опубликована';
+ if(!info.owner){
+  state.textContent=info.published?'Архивная локальная версия доступна в этом браузере.':'Для публикации войди в личный кабинет.';
+  if(info.published){
+   button('.sharing','Открыть локальную версию',()=>window.open(playerURL('local',id),'_blank','noopener'));
+   button('.sharing','Убрать локальную версию',async()=>{
+    await write(store=>{store.delete(publications.key(id));patch(store,id,{published:null})});
+    await showGames()
+   })
+  }
+  button('.sharing','Опубликовать',()=>{$('games').close();cloud.account()});
+  return card
+ }
+ if(info.conflict){
+  state.textContent=info.conflict==='deleted'?'Удалена в облаке. Местная копия сохранена.':'Есть изменения на двух устройствах. Выбери версию или сначала дублируй местную.';
+  button('.sharing','Оставить местную',()=>cloud.resolve(info,true));
+  if(info.conflict!=='deleted')button('.sharing','Загрузить из облака',()=>cloud.resolve(info,false));
+  return card
+ }
+ state.textContent=info.published?'Опубликована · '+formatDate(info.published)+' · ':'Не опубликована';
  button('.sharing',info.published?'Обновить публикацию':'Опубликовать',async()=>{
-  await publications.publish(id);await showGames();notice('Локальная публикация сохранена. Доступна только в этом браузере.')
+  await publications.publish(id);await showGames();notice('Опубликовано. Игра доступна всем, у кого есть ссылка.')
  });
  if(info.published){
   const url=publications.url(id),link=document.createElement('a');
-  link.href=url;link.target='_blank';link.rel='noopener';link.textContent='Открыть локальную версию';state.append(link);
+  link.href=url;link.target='_blank';link.rel='noopener';link.textContent='Открыть игру';state.append(link);
   button('.sharing','Снять с публикации',async()=>{await publications.remove(id);await showGames()});
-  button('.sharing','Копировать ссылку',()=>copyLocal(url));
-  button('.sharing','Копировать код для Genially',()=>copyLocal(`<iframe title="Поймай-ка!" src="${url}" style="width:100%;aspect-ratio:16/9;border:0" allow="fullscreen" allowfullscreen></iframe>`))
+  button('.sharing','Копировать ссылку',()=>copyPublished(url));
+  button('.sharing','Копировать код для Genially',()=>copyPublished(`<iframe title="Поймай-ка!" src="${url}" style="width:100%;aspect-ratio:16/9;border:0" allow="fullscreen" allowfullscreen></iframe>`))
  }
  return card
 }
 async function showGames(){
  await flush();
- const list=$('gameList'),top=list.scrollTop,entries=await catalog();
+ let warning='';
+ if(cloud.owner())try{await cloud.sync()}catch(err){warning='Локальная копия · '+err.message}
+ $('storageHint').textContent=cloud.owner()?'Черновики видны только тебе. Изменения попадают в открытую игру по кнопке «Обновить публикацию».':'Игры хранятся в этом браузере. Войди в личный кабинет для синхронизации и публикации.';
+ const list=$('gameList'),top=list.scrollTop,entries=(await catalog()).filter(g=>!g.starter||g.id===currentId);
  list.replaceChildren(...entries.map(gameCard));
- $('gamesNotice').textContent='';
+ $('gamesNotice').textContent=warning;
  if(!$('games').open)$('games').showModal();
  list.scrollTop=top
 }

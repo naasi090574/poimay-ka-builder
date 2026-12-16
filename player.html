@@ -1,9 +1,10 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Поймай-ка!</title>
+<link rel="preconnect" href="https://nhruzmshflvowjrnfbvo.supabase.co" crossorigin>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#142938;color:white;overflow:hidden;font:16px system-ui}
@@ -20,8 +21,8 @@ const frame=document.querySelector('iframe'),toggle=document.querySelector('butt
 const params=new URLSearchParams(location.search);
 const src=new URL('index.html',location.href);
 src.searchParams.set('viewer','1');
-for(const key of ['local','preview'])if(params.has(key))src.searchParams.set(key,params.get(key));
-frame.src=src.href;
+for(const key of ['game','local','preview'])if(params.has(key))src.searchParams.set(key,params.get(key));
+src.searchParams.set('v','2');frame.src=src.href;
 let timer;
 function reveal(){
  toggle.classList.remove('quiet');
