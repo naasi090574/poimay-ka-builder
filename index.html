@@ -84,6 +84,7 @@ body:not(.playmode) #window.editable .toy{pointer-events:auto;touch-action:none;
 #bag .prize{position:absolute;display:block;line-height:1;user-select:none;transform:translate(-50%,-50%)}
 #bag canvas{display:block;width:100%;height:100%;pointer-events:none}
 .rewardShelf{position:absolute;pointer-events:none;background:linear-gradient(#ffe8b9 0 24%,#d79759 25%,#ac663b 90%,#844527);border-radius:1cqw}
+.rewardShelf.glassShelf{background:linear-gradient(#fffD,#d7f6ff66 45%,#88c9dd88 80%,#36698355);border-radius:0}
 .rewardShelf.customShelf{background:none;border-radius:0}
 #bag.previewRewards .prize{cursor:pointer}
 #bag.manualRewards .prize{cursor:grab}
@@ -441,7 +442,7 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
  </div>
  <div id="gameList"></div>
 </dialog>
-<script src="collection.js?v=2"></script>
+<script src="collection.js?v=3"></script>
 <script>
 'use strict';
 const keys=['left','right','grab','sound','restart','home'];
@@ -1483,7 +1484,7 @@ async function grab(){
   message('hint')
 }
 
-async function collectPrize(){if(!pendingPrize||collecting)return;let t=token,it=pendingPrize;collecting=true;const stage=$('stage'),source=$('chuteToy').getBoundingClientRect(),dest=game.look.basket.closed?null:rewardLayout(item=>item===it.original).list.find(e=>e.it===it.original),target=$('bag').getBoundingClientRect(),base=stage.getBoundingClientRect();const flight=document.createElement('div');flight.className='flying-prize';flight.innerHTML=pic(it);Object.assign(flight.style,{left:(source.left-base.left)+'px',top:(source.top-base.top)+'px',width:source.width+'px',height:source.height+'px'});stage.append(flight);drawChute();flight.getBoundingClientRect();flight.style.transform=`translate(${target.left+target.width*(dest?.x??50)/100-source.left-source.width/2}px,${target.top+target.height*(dest?.y??50)/100-source.top-source.height/2}px) scale(.8)`;flight.style.opacity='.7';await new Promise(r=>setTimeout(r,570));flight.remove();if(t!==token)return;pendingPrize=null;collecting=false;drawChute();prizes.push(it);drawBag();renderText();tone(950,.16);message('success');if(items.every((a,i)=>!a.ok||found.has(i))){await new Promise(r=>setTimeout(r,350));if(t!==token)return;if(idx+1>=game.rounds.length){showEnding('complete');return}idx++;loadRound()}else{position();busy=false;buttons()}}
+async function collectPrize(){if(!pendingPrize||collecting)return;let t=token,it=pendingPrize;collecting=true;const stage=$('stage'),source=$('chuteToy').getBoundingClientRect(),dest=game.look.basket.closed?null:rewardLayout(item=>item===it.original,[...prizes,it].map(prize=>prize.original)).list.find(e=>e.it===it.original),target=$('bag').getBoundingClientRect(),base=stage.getBoundingClientRect();const flight=document.createElement('div');flight.className='flying-prize';flight.innerHTML=pic(it);Object.assign(flight.style,{left:(source.left-base.left)+'px',top:(source.top-base.top)+'px',width:source.width+'px',height:source.height+'px'});stage.append(flight);drawChute();flight.getBoundingClientRect();flight.style.transform=`translate(${target.left+target.width*(dest?.x??50)/100-source.left-source.width/2}px,${target.top+target.height*(dest?.y??50)/100-source.top-source.height/2}px) scale(.8)`;flight.style.opacity='.7';await new Promise(r=>setTimeout(r,570));flight.remove();if(t!==token)return;pendingPrize=null;collecting=false;drawChute();prizes.push(it);drawBag();renderText();tone(950,.16);message('success');if(items.every((a,i)=>!a.ok||found.has(i))){await new Promise(r=>setTimeout(r,350));if(t!==token)return;if(idx+1>=game.rounds.length){showEnding('complete');return}idx++;loadRound()}else{position();busy=false;buttons()}}
 
 $('left').onclick=()=>move(-1);$('right').onclick=()=>move(1);$('grab').onclick=grab;$('chuteToy').onclick=collectPrize;$('again').onclick=()=>{if(endMode==='complete')start(0)};$('restart').onclick=()=>start(play?0:selected);$('sound').onclick=()=>{game.sound=!game.sound;appearance();changed()};let settingsTop=0;
 $('mode').onclick=()=>{if(!play){settingsTop=settingsPane.scrollTop;if(game.rounds.some(r=>!r.items.some(i=>i.ok))){status('Отметь хотя бы один верный ответ в каждом раунде.');return}play=true;document.body.classList.add('playmode');$('mode').textContent='К редактору';$('previewtitle').textContent=game.title;start(0)}else{play=false;document.body.classList.remove('playmode');$('mode').textContent='Играть';$('previewtitle').textContent='Предпросмотр игры';start(selected);settingsPane.scrollTop=settingsTop}};$('save').onclick=save;$('export').onclick=()=>{let blob=new Blob([JSON.stringify(pack(),null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='poimay-ka-game.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};$('import').onclick=()=>$('importfile').click();$('importfile').onchange=async e=>{try{if(!e.target.files[0])return;const data=validate(JSON.parse(await e.target.files[0].text()));await createGame(data);status('Игра открыта');}catch(err){status('Не удалось открыть игру: '+err.message)}finally{e.target.value=''}};

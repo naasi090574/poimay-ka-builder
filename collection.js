@@ -3,8 +3,9 @@ function readShelf(s={},safe=()=> ''){
  return {...defaults({width:['',10,100,100],height:['',1,50,10],x:['',0,100,50],
   y:['',0,100,null],opacity:['',0,100,100]},s),hidden:!!s?.hidden,img:safe(s?.img)}
 }
+const collectionModes=['grid','shelves','manual','display545'];
 function collectionSettings(a,safe){
- const mode=['grid','shelves','manual'].includes(a.mode)?a.mode:a.manual?'manual':'grid';
+ const mode=collectionModes.includes(a.mode)?a.mode:a.manual?'manual':'grid';
  const shelves=Array.isArray(a.shelves)?a.shelves.slice(0,20).map(s=>readShelf(s,safe)):[];
  if(mode==='shelves'&&!shelves.length)shelves.push(readShelf());
  const settings=defaults({columns:['',1,20,5],rows:['',0,20,0],spacing:['',0,100,15],
@@ -12,6 +13,7 @@ function collectionSettings(a,safe){
  settings.rows=Math.round(settings.rows);settings.columns=Math.round(settings.columns);
  if(a.rowGap==null)settings.rowGap=settings.spacing;
  return {...settings,closed:!!a.closed,mode,bottom:!!a.bottom,shelves,
+  glass:{visible:a.glass?.visible!==false,img:safe(a.glass?.img)},
   preview:['empty','partial','full'].includes(a.preview)?a.preview:'full'}
 }
 
@@ -60,13 +62,44 @@ function rewardArt(it,angle=0){
  return cache.art=art
 }
 
-function rewardLayout(include=()=>true){
+// Fixed slots are numbered in collection order, from the floor upwards.
+function displayLayout(p,list,W,H,include,order){
+ if(order){
+  const rank=new Map(order.map((it,i)=>[it,i]));
+  list.sort((a,b)=>(rank.get(a.it)??Infinity)-(rank.get(b.it)??Infinity))
+ }
+ const counts=[5,4,5];
+ // Preserve all prizes if a new round takes the game beyond 14.
+ for(let i=14;i<list.length;i++)counts[(i-13)%3]++;
+ const step=H/3,thickness=step*.045;
+ const boards=p.glass.visible?[1,2].map(n=>({
+  shelf:p.glass,width:W,center:W/2,base:n*step,thickness
+ })):[];
+ let start=0;
+ counts.forEach((count,row)=>{
+  const pitch=W/count,base=H-row*step;
+  for(let col=0;col<count;col++){
+   const i=start+col,entry=list[i];
+   if(!entry||!include(entry.it,i,list.length))continue;
+   const art=rewardArt(entry.it,entry.data.turn),ratio=art?art.width/art.height:1;
+   const scale=Math.min(1,.95*p.prizeSize*entry.data.size/10000);
+   const width=Math.min(pitch*.94,(step-thickness)*.96*ratio)*scale;
+   const height=width/ratio;
+   Object.assign(entry,{art,width,height,x:100*(col+.5)/count,y:100*(base-height/2)/H})
+  }
+  start+=count
+ });
+ return {list,boards,W,H,rows:3,cols:Math.max(...counts)}
+}
+
+function rewardLayout(include=()=>true,order=null){
  const p=game.look.basket,a=game.look.bag,list=[];
  game.rounds.forEach((round,r)=>round.items.forEach((it,i)=>{
   if(it.ok)list.push({it,data:it.reward??=rewardData(),label:'Раунд '+(r+1)+' · '+(i+1)+' · '+(it.name||it.emoji||'🎁')})
  }));
  // Use unscaled stage-width units. Basket zoom scales both the frame and its contents.
  const W=.28*a.w,H=.41*a.h*9/16,manual=p.mode==='manual',onShelf=p.mode==='shelves';
+ if(p.mode==='display545')return displayLayout(p,list,W,H,include,order);
  const pad=manual?0:p.padding/100,w=W*(1-2*pad),h=H*(1-2*pad);
  const requested=Math.round(p.columns),needed=Math.ceil(list.length/requested)||1;
  const rows=onShelf?p.shelves.length||1:manual?needed:Math.max(needed,Math.round(p.rows));
@@ -130,7 +163,7 @@ function drawBag(){
  const {list,boards,W,H,rows,cols}=rewardLayout((it,i,count)=>{
   if(!preview)return showAll||won.has(it);
   return p.preview==='full'||(p.preview==='partial'&&i<Math.ceil(count/2))
- });
+ },preview||showAll?null:[...won]);
  const hint=$('rewardCapacity');
  if(hint)hint.textContent='Мест в ряду: '+cols+' · Рядов: '+rows+' · Призов: '+list.length+
   (cols>p.columns?' · Добавлены места на полочках':p.mode==='grid'&&p.rows&&p.rows<rows?' · Добавлены ряды для всех призов':'');
@@ -143,10 +176,16 @@ function drawBag(){
  for(const {shelf,width,center,base,thickness} of boards){
   if(!shelf||shelf.hidden)continue;
   const el=document.createElement('div');el.className='rewardShelf';
-  el.style.cssText='left:'+100*(center-width/2)/W+'%;top:'+100*base/H+'%;width:'+100*width/W+'%;height:'+100*thickness/H+'%;opacity:'+shelf.opacity/100;
+  el.style.cssText='left:'+100*(center-width/2)/W+'%;top:'+100*base/H+'%;width:'+100*width/W+'%;height:'+100*thickness/H+'%;opacity:'+(shelf.opacity??100)/100;
+  if(shelf===p.glass)el.classList.add('glassShelf');
   if(shelf.img){
    el.classList.add('customShelf');
-   const art=rewardArt(shelf);if(art)el.append(art)
+   const art=rewardArt(shelf);
+   if(art){
+    if(art.isConnected){
+     const copy=art.cloneNode();copy.getContext('2d').drawImage(art,0,0);el.append(copy)
+    }else el.append(art)
+   }
   }
   bag.append(el)
  }
@@ -226,8 +265,8 @@ function rewardPanel(box){
  select('Предпросмотр коллекции',['Пустая коробочка','Частично заполненная коробочка','Полностью заполненная коробочка'],['empty','partial','full'].indexOf(p.preview),i=>{
   p.preview=['empty','partial','full'][i];update()
  });
- select('Расстановка',['Ровные ряды','На полочках','Ручная расстановка'],['grid','shelves','manual'].indexOf(p.mode),i=>{
-  p.mode=['grid','shelves','manual'][i];
+ select('Расстановка',['Ровные ряды','На полочках','Ручная расстановка','Авторазмещение 5–4–5'],collectionModes.indexOf(p.mode),i=>{
+  p.mode=collectionModes[i];
   if(p.mode==='shelves'&&!p.shelves.length){
    const count=Math.min(20,p.rows||Math.max(1,Math.ceil(list.length/p.columns)));
    p.shelves=Array.from({length:count},()=>readShelf())
@@ -235,7 +274,34 @@ function rewardPanel(box){
   rebuild()
  });
  range('Общий масштаб игрушек',p,'prizeSize',25,250);
- if(p.mode!=='manual'){
+ if(p.mode==='display545'){
+  const info=document.createElement('p');info.className='muted';
+  info.textContent='Снизу вверх: 5 на дне, 4 на первой полочке, 5 на второй. Призов: '+list.length+
+   (list.length>14?' · Для дополнительных призов добавлены места.':'');
+  const label=document.createElement('label');label.className='field';
+  const visible=document.createElement('input');visible.type='checkbox';visible.checked=p.glass.visible;
+  visible.onchange=()=>{p.glass.visible=visible.checked;update()};
+  label.append(visible,' Показывать полочки');
+  const row=document.createElement('div');row.className='row';
+  const file=document.createElement('label');file.className='filelabel';
+  file.textContent=p.glass.img?'Заменить PNG полочек':'Загрузить PNG полочек';
+  const input=document.createElement('input');input.type='file';input.accept='image/png';
+  input.onchange=async()=>{
+   if(!input.files.length)return;
+   try{
+    const img=await readImage(input.files[0],1024);
+    if(game.look.basket!==p)return;
+    p.glass.img=img;p.glass.visible=true;
+    if(panel.isConnected)rebuild();else update()
+   }catch(err){alert(err.message)}
+  };
+  file.append(input);row.append(file);
+  if(p.glass.img){
+   const reset=document.createElement('button');reset.className='small';reset.textContent='Вернуть стеклянные полочки';
+   reset.onclick=()=>{p.glass.img='';rebuild()};row.append(reset)
+  }
+  panel.append(info,label,row)
+ }else if(p.mode!=='manual'){
   const hint=document.createElement('p');hint.id='rewardCapacity';hint.className='muted';panel.append(hint);
   if(p.mode==='grid')select('Количество рядов',['Автоматически',...Array.from({length:20},(_,i)=>String(i+1))],Math.round(p.rows),i=>{p.rows=i;update()});
   range('Игрушек в ряду',p,'columns',1,20,'');
