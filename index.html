@@ -73,7 +73,7 @@ body:not(.playmode) #window.editable .toy{pointer-events:auto;touch-action:none;
 #chute.ready{z-index:6}
 #stage .flying-prize img{position:absolute;inset:0;max-height:none}
 #chute:not(.ready):not(.preview) #chuteToy{display:none}
-#chuteToy img,#bag .prize img{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain}
+#chuteToy img{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain}
 #chuteToy,#bag .prize{position:relative}
 #basket{display:block}
 #basket:before{content:'';position:absolute;inset:22% 0 0;border:.35cqw solid #bca3d8;border-top:1.4cqw solid #d990bb;border-radius:9% 9% 30% 30%/8% 8% 14% 14%;background:linear-gradient(135deg,#fff9,#efdcff88,#fff9);box-shadow:inset 0 0 1.8cqw white}
@@ -81,14 +81,16 @@ body:not(.playmode) #window.editable .toy{pointer-events:auto;touch-action:none;
 #bagtitle{position:absolute;top:2%;width:100%;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #bag{padding:0;border:0;border-radius:0;background:none;box-shadow:none;gap:0}
 #bag{display:block;isolation:isolate}
-#bag .prize{position:absolute;line-height:1;user-select:none;transform:translate(-50%,-50%) rotate(var(--turn))}
-#bag .prize img{pointer-events:none}
+#bag .prize{position:absolute;display:block;line-height:1;user-select:none;transform:translate(-50%,-50%)}
+#bag canvas{display:block;width:100%;height:100%;pointer-events:none}
+.rewardShelf{position:absolute;pointer-events:none;background:linear-gradient(#ffe8b9 0 24%,#d79759 25%,#ac663b 90%,#844527);border-radius:1cqw}
+.rewardShelf.customShelf{background:none;border-radius:0}
 #bag.previewRewards .prize{cursor:pointer}
 #bag.manualRewards .prize{cursor:grab}
 #bag.previewRewards .chosen{outline:2px dashed #087f85;outline-offset:1px;border-radius:12%}
 .rewardPanel{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
 .rewardPanel select{width:100%;min-width:0}
-.rewardPanel .row{flex-wrap:wrap}
+.rewardPanel .row{flex-wrap:wrap;gap:6px;margin:8px 0}
 #stage:not(.arranging) #keyLayer .keyBox button:disabled{pointer-events:none}
 #basket{z-index:2}
 #total{position:absolute;right:0;top:10%;padding:.4cqw 1cqw;border-radius:3cqw;background:#087f85;color:white;font-size:1.8cqw;font-weight:bold}
@@ -439,6 +441,7 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
  </div>
  <div id="gameList"></div>
 </dialog>
+<script src="collection.js?v=1"></script>
 <script>
 'use strict';
 const keys=['left','right','grab','sound','restart','home'];
@@ -465,7 +468,7 @@ function readLook(source={},safe=()=> ''){
    if(id==='drop')Object.assign(p,{plain:a.plain==null?!!source?.machine?.img:!!a.plain},defaults({targetX:['',0,100,50],targetY:['',0,100,55],depth:['',0,100,70]},a));
    if(id==='chute')Object.assign(p,defaults({toySize:['',5,100,82],toyX:['',0,100,50],toyY:['',0,100,65]},a));
    if(id==='basket'||id==='chute')Object.assign(p,{plain:!!a.plain,noTitle:!!a.noTitle});
-   if(id==='basket')Object.assign(p,{closed:!!a.closed,manual:!!a.manual},defaults({columns:["",1,20,5],spacing:["",0,100,15],prizeSize:['',25,250,100]},a));
+   if(id==='basket')Object.assign(p,collectionSettings(a,safe));
  }
  return result
 }
@@ -1010,108 +1013,6 @@ let selectedReward=null;
 function rewardData(src){
  return defaults({x:['',0,100,null],y:['',0,100,null],size:['',10,300,100],turn:['',-180,180,0],layer:['',0,500,0]},src)
 }
-function rewardLayout(){
- const p=game.look.basket,a=game.look.bag,list=[];
- game.rounds.forEach((round,r)=>round.items.forEach((it,i)=>{
-   if(it.ok)list.push({it,data:it.reward??=rewardData(),label:'Раунд '+(r+1)+' · '+(i+1)+' · '+(it.name||it.emoji||'🎁')})
- }));
- // Use the entire game's grid even when only some prizes have been won.
- const cols=Math.round(p.columns),rows=Math.ceil(list.length/cols)||1;
- const w=.28*a.w,h=.41*a.h*9/16;
- const fit=Math.min(w/(cols+(cols-1)*p.spacing/100),h/(rows+(rows-1)*p.spacing/100));
- const pitch=fit*(1+p.spacing/100);
- list.forEach((entry,i)=>{
-   const d=entry.data,count=Math.min(cols,list.length-Math.floor(i/cols)*cols);
-   entry.x=p.manual&&d.x!=null?d.x:50+(i%cols-(count-1)/2)*pitch*100/w;
-   entry.y=p.manual&&d.y!=null?d.y:50+(Math.floor(i/cols)-(rows-1)/2)*pitch*100/h;
-   entry.size=Math.min(3.8,fit*.94)*p.prizeSize*d.size/10000
- });
- return list
-}
-function drawBag(){
- const p=game.look.basket,bag=$('bag'),preview=!endMode&&!play&&groupOf(focused)==='basket';
- const finalField=endMode&&$('finish').classList.contains('hide');
- const showAll=finalField&&endMode==='preview';
- $('total').hidden=!p.closed||preview||!!finalField;
- $('total').textContent='× '+prizes.length;
- bag.classList.toggle('previewRewards',preview);
- bag.classList.toggle('manualRewards',preview&&p.manual);
- const won=new Set(prizes.map(it=>it.original));
- bag.replaceChildren();
- if(!preview&&!showAll&&((p.closed&&!finalField)||!won.size))return;
- rewardLayout().forEach(({it,data,label,x,y,size},i)=>{
-   if(!preview&&!showAll&&!won.has(it))return;
-   const el=document.createElement('div');
-  el.className='prize'+(it===selectedReward?' chosen':'');
-   el.dataset.reward=i;el.title=label;el.innerHTML=pic(it);
-   el.style.cssText='left:'+x+'%;top:'+y+'%;width:'+size+'cqw;height:'+size+'cqw;font-size:'+size+'cqw;--turn:'+data.turn+'deg;z-index:'+data.layer;
-   bag.append(el)
- })
-}
-function rewardPanel(box){
- const panel=document.createElement('div');panel.className='rewardPanel';box.append(panel);
- const p=game.look.basket,list=rewardLayout();
- const update=()=>{drawBag();changed()};
- const rebuild=()=>{panel.remove();rewardPanel(box);update()};
- function select(title,options,index,change){
-   const label=document.createElement('label');label.className='field';label.textContent=title;
-   const input=document.createElement('select');
-   options.forEach(text=>input.add(new Option(text)));
-   input.selectedIndex=index;input.onchange=()=>change(input.selectedIndex);
-   label.append(input);panel.append(label)
- }
- function range(title,obj,key,min,max,unit='%'){
-   const label=document.createElement('label');label.className='field';label.textContent=title;
-   const out=document.createElement('output'),input=document.createElement('input');
-   input.type='range';input.min=min;input.max=max;input.value=obj[key];out.value=input.value+unit;
-   input.oninput=()=>{obj[key]=+input.value;out.value=input.value+unit;update()};
-   label.append(out,input);panel.append(label)
- }
- range('Размер всех призов',p,'prizeSize',25,250);
- select('Расстановка',['Автоматическая','Ручная'],+p.manual,i=>{p.manual=!!i;rebuild()});
- if(!p.manual){
-   range('Игрушек в ряду',p,'columns',1,20,'');
-   range('Расстояние между игрушками',p,'spacing',0,100)
- }
- if(!list.length){panel.append('Отметь верные ответы в раундах.');return}
- const index=Math.max(0,list.findIndex(e=>e.it===selectedReward)),entry=list[index],d=entry.data;
- selectedReward=entry.it;
- select('Выбранная игрушка',list.map(e=>e.label),index,i=>{selectedReward=list[i].it;rebuild()});
- range('Размер игрушки',d,'size',10,300);
- range('Поворот',d,'turn',-180,180,'°');
- const row=document.createElement('div');row.className='row';panel.append(row);
- function action(text,fn,disabled=false){
-   const b=document.createElement('button');b.className='small';b.textContent=text;b.disabled=disabled;
-   b.onclick=()=>{fn();rebuild()};row.append(b)
- }
- const order=list.slice().sort((a,b)=>a.data.layer-b.data.layer),at=order.indexOf(entry);
- function shift(delta){
-   order.splice(at,1);order.splice(at+delta,0,entry);
-   order.forEach((e,i)=>e.data.layer=i)
- }
- action('На слой назад',()=>shift(-1),at===0);
- action('На слой вперёд',()=>shift(1),at===list.length-1);
- action('Сбросить размер и положение',()=>Object.assign(d,{x:null,y:null,size:100,turn:0}));
- action('Сбросить все игрушки',()=>{p.prizeSize=100;list.forEach(e=>e.it.reward=rewardData())})
-}
-function beginRewardDrag(e){
- const el=e.target.closest('#bag.previewRewards .prize');
- if(!el||play||busy||gesture||e.button!==0)return false;
- e.preventDefault();
- const entry=rewardLayout()[+el.dataset.reward];
- selectedReward=entry.it;fields(focused);drawBag();
- if(!game.look.basket.manual)return true;
- const bag=$('bag'),rect=bag.getBoundingClientRect();
- bag.setPointerCapture(e.pointerId);
- bag.onpointermove=ev=>{
-   if(ev.pointerId!==e.pointerId||play||!bag.hasPointerCapture(e.pointerId))return;
-   entry.data.x=clamp(entry.x+100*(ev.clientX-e.clientX)/rect.width,0,100);
-   entry.data.y=clamp(entry.y+100*(ev.clientY-e.clientY)/rect.height,0,100);
-   drawBag();changed()
- };
- bag.onlostpointercapture=()=>bag.onpointermove=null;
- return true
-}
 // Position the clickable element on the fitted image, excluding letterboxing.
 function fitChuteToy(){
  const el=$('chuteToy'),box=$('chute'),p=game.look.chute;
@@ -1528,7 +1429,7 @@ async function grab(){
   message('hint')
 }
 
-async function collectPrize(){if(!pendingPrize||collecting)return;let t=token,it=pendingPrize;collecting=true;const stage=$('stage'),source=$('chuteToy').getBoundingClientRect(),dest=game.look.basket.closed?null:rewardLayout().find(e=>e.it===it.original),target=$('bag').getBoundingClientRect(),base=stage.getBoundingClientRect();const flight=document.createElement('div');flight.className='flying-prize';flight.innerHTML=pic(it);Object.assign(flight.style,{left:(source.left-base.left)+'px',top:(source.top-base.top)+'px',width:source.width+'px',height:source.height+'px'});stage.append(flight);drawChute();flight.getBoundingClientRect();flight.style.transform=`translate(${target.left+target.width*(dest?.x??50)/100-source.left-source.width/2}px,${target.top+target.height*(dest?.y??50)/100-source.top-source.height/2}px) scale(.8)`;flight.style.opacity='.7';await new Promise(r=>setTimeout(r,570));flight.remove();if(t!==token)return;pendingPrize=null;collecting=false;drawChute();prizes.push(it);drawBag();renderText();tone(950,.16);message('success');if(items.every((a,i)=>!a.ok||found.has(i))){await new Promise(r=>setTimeout(r,350));if(t!==token)return;if(idx+1>=game.rounds.length){showEnding('complete');return}idx++;loadRound()}else{position();busy=false;buttons()}}
+async function collectPrize(){if(!pendingPrize||collecting)return;let t=token,it=pendingPrize;collecting=true;const stage=$('stage'),source=$('chuteToy').getBoundingClientRect(),dest=game.look.basket.closed?null:rewardLayout(item=>item===it.original).list.find(e=>e.it===it.original),target=$('bag').getBoundingClientRect(),base=stage.getBoundingClientRect();const flight=document.createElement('div');flight.className='flying-prize';flight.innerHTML=pic(it);Object.assign(flight.style,{left:(source.left-base.left)+'px',top:(source.top-base.top)+'px',width:source.width+'px',height:source.height+'px'});stage.append(flight);drawChute();flight.getBoundingClientRect();flight.style.transform=`translate(${target.left+target.width*(dest?.x??50)/100-source.left-source.width/2}px,${target.top+target.height*(dest?.y??50)/100-source.top-source.height/2}px) scale(.8)`;flight.style.opacity='.7';await new Promise(r=>setTimeout(r,570));flight.remove();if(t!==token)return;pendingPrize=null;collecting=false;drawChute();prizes.push(it);drawBag();renderText();tone(950,.16);message('success');if(items.every((a,i)=>!a.ok||found.has(i))){await new Promise(r=>setTimeout(r,350));if(t!==token)return;if(idx+1>=game.rounds.length){showEnding('complete');return}idx++;loadRound()}else{position();busy=false;buttons()}}
 
 $('left').onclick=()=>move(-1);$('right').onclick=()=>move(1);$('grab').onclick=grab;$('chuteToy').onclick=collectPrize;$('again').onclick=()=>{if(endMode==='complete')start(0)};$('restart').onclick=()=>start(play?0:selected);$('sound').onclick=()=>{game.sound=!game.sound;appearance();changed()};let settingsTop=0;
 $('mode').onclick=()=>{if(!play){settingsTop=settingsPane.scrollTop;if(game.rounds.some(r=>!r.items.some(i=>i.ok))){status('Отметь хотя бы один верный ответ в каждом раунде.');return}play=true;document.body.classList.add('playmode');$('mode').textContent='К редактору';$('previewtitle').textContent=game.title;start(0)}else{play=false;document.body.classList.remove('playmode');$('mode').textContent='Играть';$('previewtitle').textContent='Предпросмотр игры';start(selected);settingsPane.scrollTop=settingsTop}};$('save').onclick=save;$('export').onclick=()=>{let blob=new Blob([JSON.stringify(pack(),null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='poimay-ka-game.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};$('import').onclick=()=>$('importfile').click();$('importfile').onchange=async e=>{try{if(!e.target.files[0])return;const data=validate(JSON.parse(await e.target.files[0].text()));await createGame(data);status('Игра открыта');}catch(err){status('Не удалось открыть игру: '+err.message)}finally{e.target.value=''}};
