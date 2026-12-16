@@ -285,3 +285,21 @@ function beginRewardDrag(e){
  bag.onlostpointercapture=()=>bag.onpointermove=null;
  return true
 }
+
+// Keep the final controls together and clear of the collection. Never edit saved positions.
+function clearCollection(layer,buttonBox){
+ const stage=stageEl.getBoundingClientRect(),bag=$('bag').getBoundingClientRect();
+ const parts=[...layer.children,$('again')].map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height);
+ if(!parts.length||!stage.width)return;
+ const margin=stage.width*.006;
+ const fits=({x,y})=>parts.every(r=>
+  r.left+x>=stage.left-1&&r.right+x<=stage.right+1&&r.top+y>=stage.top-1&&r.bottom+y<=stage.bottom+1&&
+  (r.right+x<=bag.left-margin||r.left+x>=bag.right+margin||r.bottom+y<=bag.top-margin||r.top+y>=bag.bottom+margin));
+ if(fits({x:0,y:0}))return;
+ const options=parts.flatMap(r=>[
+  {x:0,y:bag.top-margin-r.bottom},{x:0,y:bag.bottom+margin-r.top},
+  {x:bag.left-margin-r.right,y:0},{x:bag.right+margin-r.left,y:0}
+ ]);
+ const shift=options.filter(fits).sort((a,b)=>Math.hypot(a.x,a.y)-Math.hypot(b.x,b.y))[0];
+ if(shift)layer.style.translate=buttonBox.style.translate=100*shift.x/stage.width+'cqw '+100*shift.y/stage.width+'cqw'
+}

@@ -441,7 +441,7 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
  </div>
  <div id="gameList"></div>
 </dialog>
-<script src="collection.js?v=1"></script>
+<script src="collection.js?v=2"></script>
 <script>
 'use strict';
 const keys=['left','right','grab','sound','restart','home'];
@@ -1772,7 +1772,11 @@ function renderText(){
    }
  }
  for(const el of [...layer.children])if(!visible.has(el.dataset.caption))el.remove();
- if(end&&game.ending.again)placeAgain()
+ layer.style.translate=endBox.style.translate='';
+ if(end){
+  if(game.ending.again)placeAgain();
+  clearCollection(layer,endBox)
+ }
 }
 
 const textProp=()=>game.type.labels[currentText];
