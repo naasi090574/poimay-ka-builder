@@ -255,7 +255,7 @@ function gameCard(info){
   link.href=url;link.target='_blank';link.rel='noopener';link.textContent='Открыть игру';state.append(link);
   button('.sharing','Снять с публикации',async()=>{await publications.remove(id);await showGames()});
   button('.sharing','Копировать ссылку',()=>copyPublished(url));
-  button('.sharing','Копировать код для Genially',()=>copyPublished(`<iframe title="Поймай-ка!" src="${url}" style="width:100%;aspect-ratio:16/9;border:0" allow="fullscreen" allowfullscreen></iframe>`))
+  button('.sharing','Копировать код для Genially',()=>copyPublished(`<iframe title="Поймай-ка!" src="${url}" style="display:block;width:100%;height:auto;aspect-ratio:16/9;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent" allow="fullscreen" allowfullscreen></iframe>`))
  }
  return card
 }

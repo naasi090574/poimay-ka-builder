@@ -242,13 +242,14 @@ body:not(.playmode) #tools[hidden]{visibility:hidden}
  body:not(.playmode) .previewbar button{padding:4px}
 }
 
-.viewer body{background:#142938;overflow:hidden;display:block;height:100dvh}
+html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hidden;margin:0;padding:0;border:0;border-radius:0;box-shadow:none}
+.viewer body{display:block;height:100vh;height:100dvh}
 .viewer header,.viewer .panel,.viewer .previewbar,.viewer .previewFooter{display:none!important}
 .viewer body .layout,.viewer body .previewwrap{display:contents}
-.viewer #stageShell{position:fixed;inset:0;display:grid;place-items:center}
-.viewer #stage{width:min(100vw,177.7777778dvh)}
+.viewer #stageShell{position:fixed;inset:0;display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);place-items:center}
+.viewer #stage{width:min(100vw,calc(100vh * 16 / 9));width:min(100vw,calc(100dvh * 16 / 9));height:auto;aspect-ratio:16/9;margin:0;padding:0;border:0;border-radius:0;box-shadow:none}
 .viewer:not(.loaded) #stage{visibility:hidden}
-.viewer #viewerMessage{position:fixed;inset:0;display:grid;place-items:center;color:white;padding:2rem;text-align:center}
+.viewer #viewerMessage{position:fixed;inset:0;display:grid;place-items:center;color:#24354a;text-shadow:0 0 4px white,0 0 8px white;padding:2rem;text-align:center}
 .viewer.loaded #viewerMessage,html:not(.viewer) #viewerMessage{display:none}
 #games{width:min(1000px,96vw);max-height:92dvh;border:0;border-radius:18px;color:inherit;padding:0;background:#f2f6f9}
 #games::backdrop{background:#18314988}
@@ -1832,6 +1833,6 @@ new ResizeObserver(()=>renderText()).observe(stageEl);
 
 </script>
 <script src="cloud.js?v=3"></script>
-<script src="games.js?v=3"></script>
+<script src="games.js?v=4"></script>
 <script>initialize();
 </script></body></html>
