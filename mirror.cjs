@@ -3,7 +3,7 @@ const fs=require('node:fs'),crypto=require('node:crypto');
 const allowed=new Set('ending window dim again img moved dimLevel scale x y type labels title value width size color weight font italic hidden align spacing leading outline edge shadow shade offsetX offsetY blur backdrop fill alpha radius border line padding picture pictureOn pictureAlpha pictureScale legacyPicture resized always edited task pkAsset round prize bag count wrong hint success missing finish result fonts name data globalFont look alignment main utility machine w h drop plain targetX targetY depth chute toySize toyX toyY noTitle basket columns rows rowGap prizeSize closed mode bottom shelves height opacity glass visible preview left linked right grab sound restart home rig length travel lift order details mount locked cord thickness pincer rail offset shared decor angle bg speed shuffle rounds letter pos items emoji ok reward turn layer images'.split(' '));
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 const endpoint='https://nhruzmshflvowjrnfbvo.supabase.co/rest/v1/pk_releases?';
-const headers={apikey:fs.readFileSync('cloud.js','utf8').match(/const apikey='(sb_publishable_\w+)'/)[1]};
+const headers={apikey:fs.readFileSync(__dirname+'/cloud.js','utf8').match(/const apikey='(sb_publishable_\w+)'/)[1]};
 async function get(query){
  const r=await fetch(endpoint+query,{headers,signal:AbortSignal.timeout(45000)});
  if(!r.ok)throw Error('Release HTTP '+r.status);
@@ -24,6 +24,7 @@ function pack(snapshot,version){
  const doc=JSON.parse(data,function(k,v){
   if(k&&!Array.isArray(this)&&!allowed.has(k)&&!/^font_[a-f0-9]{64}$/.test(k))return undefined;
   if(k==='name'&&this.data)return 'Font';
+  if(k==='pkAsset'&&(!Number.isInteger(v)||v<0||v>=assets.length))throw Error('Invalid slot');
   if(typeof v==='string'&&/(?:@|https?:\/\/|sb_secret_|github_pat_|gh[pousr]_|eyJ[\w-]+\.[\w-]+\.|(?:\d[\s()+-]*){10,})/i.test(v)&&!/^font_[0-9a-f]{64}$/.test(v)&&!/^data:(image|font)\//.test(v))throw Error('Review public text');
   return v
  });
@@ -48,28 +49,34 @@ function pack(snapshot,version){
  const prefix=Buffer.alloc(4);prefix.writeUInt32LE(info.length);
  return {start:Buffer.concat([prefix,info,...first.map(i=>files.get(i))]),rest,tail:hash(rest)}
 }
-async function main(){
+async function main(out='_site'){
  const rows=await catalog(),revision=hash(JSON.stringify([process.env.GITHUB_SHA,rows]));
  const url='https://naasi090574.github.io/poimay-ka-builder/revision.txt?check='+Date.now();
  if(process.env.GITHUB_EVENT_NAME==='schedule'){
   const r=await fetch(url);
   if(r.ok&&(await r.text()).trim()===revision)return
  }
- fs.mkdirSync('_site');
- for(const f of ['index.html','player.html','play.html','cloud.js','collection.js','gripper.js','button-alignment.js','games.js'])fs.copyFileSync(f,'_site/'+f);
+ fs.mkdirSync(out);
+ for(const f of ['index.html','player.html','play.html','cloud.js','collection.js','gripper.js','button-alignment.js','games.js'])fs.copyFileSync(__dirname+'/'+f,out+'/'+f);
  for(const {id,published_at} of rows){
   const [row]=await get('select=snapshot,published_at&id=eq.'+id);
   if(row?.published_at!==published_at)throw Error('Publication changed during build');
-  const {start,rest,tail}=pack(row.snapshot,published_at);
-  const dir='_site/published/'+id;
+  let bundle;
+  try{bundle=pack(row.snapshot,published_at)}catch{
+   // A rejected release must not keep an unrelated, withdrawn game online.
+   console.warn('::warning::Excluded a release requiring review. Live playback remains available.');
+   continue
+  }
+  const {start,rest,tail}=bundle;
+  const dir=out+'/published/'+id;
   fs.mkdirSync(dir,{recursive:true});
   fs.writeFileSync(dir+'/start.bin',start);
   if(rest.length)fs.writeFileSync(dir+'/'+tail+'.bin',rest);
   console.log('Start and remaining bytes:',start.length,rest.length)
  }
  if(JSON.stringify(rows)!==JSON.stringify(await catalog()))throw Error('Release list changed');
- fs.writeFileSync('_site/revision.txt',revision);
+ fs.writeFileSync(out+'/revision.txt',revision);
  if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,'deploy=true\n')
 }
-module.exports={pack};
+module.exports={pack,main};
 if(require.main===module)main().catch(e=>{console.error('Site build failed:',e.name);process.exitCode=1});

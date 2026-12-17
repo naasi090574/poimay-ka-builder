@@ -19,6 +19,7 @@ jobs:
         with:
           persist-credentials: false
       - run: node build-player.cjs
+      - run: node --test mirror.test.cjs
       - id: sync
         run: node mirror.cjs
       - uses: actions/upload-pages-artifact@v4
