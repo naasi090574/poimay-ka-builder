@@ -12,13 +12,37 @@ iframe{position:fixed;inset:0;display:block;width:100%;height:100%}
 /* Keep the fullscreen control inside the game, including in a tall embed. */
 button{position:fixed;right:calc(10px + max(0px,(100vw - 100dvh * 16 / 9) / 2));bottom:calc(10px + max(0px,(100dvh - 56.25vw) / 2));padding:7px 11px;background:#142938bb;color:white;border:1px solid #fff9;border-radius:10px;font:21px system-ui;cursor:pointer;transition:opacity .2s}
 button.quiet:not(:focus-visible):not(:hover){opacity:0}
+body:not(.ready) iframe{opacity:0;pointer-events:none}
+body:not(.ready)>button{display:none}
+#failure{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(90%,24rem);padding:1rem;text-align:center;border-radius:14px;background:#142938ef;color:white;font:16px system-ui}
+#failure button{position:static;background:#087f85;font-size:16px;margin-top:.7rem}
 </style>
 </head>
 <body>
 <iframe title="Игровое поле" allow="fullscreen" allowfullscreen></iframe>
 <button type="button" aria-label="На весь экран" title="На весь экран">⛶</button>
+<div id="failure" role="alert" hidden><div></div><button type="button">Повторить попытку</button></div>
 <script>
 const frame=document.querySelector('iframe'),toggle=document.querySelector('button');
+const failure=document.getElementById('failure');
+failure.querySelector('button').onclick=()=>location.reload();
+function fail(message){
+ clearTimeout(deadline);
+ document.body.classList.remove('ready');
+ frame.inert=true;
+ failure.firstElementChild.textContent=message||'Не удалось загрузить игру. Проверьте подключение к интернету.';
+ failure.hidden=false
+}
+const deadline=setTimeout(()=>fail(),30000);
+frame.inert=true;
+frame.onerror=()=>fail();
+frame.addEventListener('load',()=>{
+ try{
+  const doc=frame.contentDocument;
+  if(doc?.URL==='about:blank')return;
+  if(!doc?.getElementById('stage'))fail()
+ }catch{fail()}
+});
 const params=new URLSearchParams(location.search);
 const id=params.get('game');
 if(/^[a-f0-9-]{36}$/i.test(id)){
@@ -29,7 +53,7 @@ if(/^[a-f0-9-]{36}$/i.test(id)){
 const src=new URL(params.has('game')?'play.html':'index.html',location.href);
 src.searchParams.set('viewer','1');
 for(const key of ['game','local','preview'])if(params.has(key))src.searchParams.set(key,params.get(key));
-src.searchParams.set('v','5');frame.src=src.href;
+src.searchParams.set('v','6');frame.src=src.href;
 let timer;
 function reveal(){
  toggle.classList.remove('quiet');
@@ -37,7 +61,13 @@ function reveal(){
  timer=setTimeout(()=>toggle.classList.add('quiet'),2400)
 }
 window.addEventListener('message',e=>{
- if(e.source!==frame.contentWindow||e.origin!==location.origin||e.data?.type!=='poimay-ready')return;
+ if(e.source!==frame.contentWindow||e.origin!==location.origin)return;
+ if(e.data?.type==='poimay-error')return fail(e.data.message);
+ if(e.data?.type!=='poimay-ready')return;
+ clearTimeout(deadline);
+ failure.hidden=true;
+ frame.inert=false;
+ document.body.classList.add('ready');
  document.title=e.data.title;
  frame.contentDocument.addEventListener('pointermove',reveal);
  frame.contentDocument.addEventListener('pointerdown',reveal);

@@ -45,9 +45,7 @@ async function selectRelease(){
   state=rows.length?rows[0].published_at:null;
   if(state===null){
    withdrawn=true;
-   document.documentElement.classList.remove('loaded');
-   $('loadStatus').textContent='Игра не найдена или снята с публикации.';
-   $('loadStatus').hidden=false
+   playerError($('loadStatus'),'Игра не найдена или снята с публикации. Проверьте ссылку.')
   }else if(chosen&&Date.parse(state)!==Date.parse(chosen.version)){
    params.set('live','1');
    location.replace('play.html?'+params)
@@ -172,7 +170,10 @@ async function nextRound(t){
 }
 async function boot(){
  manifest=await selectRelease();
- if(!manifest)return;
+ if(!manifest){
+  if(!withdrawn)playerError($('loadStatus'),'Игра не найдена или снята с публикации. Проверьте ссылку.');
+  return
+ }
  source=JSON.parse(manifest.data);
  for(const round of source.rounds){
   for(const a of round.decor||[])if(Number.isInteger(a.img))a.img=source.images?.[a.img]
@@ -186,6 +187,8 @@ async function boot(){
  await Promise.allSettled(Object.entries(game.type.fonts).map(([id,f])=>installFont(id,f,false)));
  if(withdrawn)return;
  start(0);
+ await prepareField();
+ if(withdrawn)return;
  document.documentElement.classList.add('loaded');
  parent.postMessage({type:'poimay-ready',title:game.title},location.origin)
 }

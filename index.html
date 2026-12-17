@@ -286,7 +286,7 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
 .viewer #stage{width:min(100vw,calc(100vh * 16 / 9));width:min(100vw,calc(100dvh * 16 / 9));height:auto;aspect-ratio:16/9;margin:0;padding:0;border:0;border-radius:0;box-shadow:none}
 .viewer:not(.loaded) #stage{visibility:hidden}
 .viewer #viewerMessage{position:fixed;inset:0;display:grid;place-items:center;color:#24354a;text-shadow:0 0 4px white,0 0 8px white;padding:2rem;text-align:center}
-.viewer.loaded #viewerMessage,html:not(.viewer) #viewerMessage{display:none}
+.viewer.loaded #viewerMessage,html:not(.viewer) #viewerMessage,#viewerMessage[hidden]{display:none}
 #games{width:min(1000px,96vw);max-height:92dvh;border:0;border-radius:18px;color:inherit;padding:0;background:#f2f6f9}
 #games::backdrop{background:#18314988}
 #games[open]{display:flex;flex-direction:column}
@@ -441,7 +441,7 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
 <label>Все в раунде <output id="common"></output><input type="range" min="40" max="180" id="all"></label>
 <div class="row"><button id="replacePic" class="small"></button><button id="removePic" class="small danger">Удалить изображение</button><button id="restore" class="small">Сбросить положение, размер и поворот</button></div>
 </div><p class="muted note"><span class="editTip">Выбери игрушку на поле и перетащи её мышкой. </span>Управление: стрелки на автомате или клавиши ← →, захват — красная кнопка или пробел. Нажми на игрушку в отсеке «Приз», чтобы забрать её. В редакторе выбирай раунд, чтобы проверить его.</p></div></section></main>
-<div id="viewerMessage" role="status">Загружаем игру…</div>
+<div id="viewerMessage" role="status" hidden></div>
 <dialog id="account" aria-labelledby="accountTitle">
 <div class="row"><h2 id="accountTitle">Личный кабинет</h2><button class="small" id="closeAccount">Закрыть</button></div>
 <p role="status" id="accountNote"></p>
@@ -2011,6 +2011,6 @@ new ResizeObserver(()=>renderText()).observe(stageEl);
 </script>
 <script src="button-alignment.js?v=1"></script>
 <script src="cloud.js?v=3"></script>
-<script src="games.js?v=4"></script>
+<script src="games.js?v=5"></script>
 <script>initialize();
 </script></body></html>

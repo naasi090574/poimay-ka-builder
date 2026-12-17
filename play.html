@@ -233,7 +233,7 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
 </svg></div>
 
 </div></div><div class="controls"><button id="left" aria-label="Влево">←</button><button id="right" aria-label="Вправо">→</button><button id="grab" class="grab" aria-label="Захватить">ВЗЯТЬ</button><div class="chute" id="chute" aria-label="Отсек призов"><span class="chute-label">ПРИЗ</span><button type="button" class="chute-toy" id="chuteToy"></button></div></div></div><div class="feedback" id="feedback" aria-live="polite"></div><div class="overlay hide" id="finish"><div class="finish"><h3>Все игрушки собраны! 🎉</h3><div id="result" style="font-size:2cqw;margin:1cqw"></div><button class="primary" id="again">Играть ещё раз</button></div></div></div></div>
-<div id="loadStatus" role="status">Загружаем игру…</div>
+<div id="loadStatus" role="status" hidden></div>
 <script>
 'use strict';
 const viewing=true;
@@ -1193,6 +1193,34 @@ function renderText(){
 
 
 new ResizeObserver(()=>renderText()).observe(stageEl);
+function playerError(box,message='Не удалось загрузить игру. Проверьте подключение к интернету и попробуйте ещё раз.'){
+ document.documentElement.classList.remove('loaded');
+ const retry=document.createElement('button');
+ retry.type='button';
+ retry.textContent='Повторить попытку';
+ retry.onclick=()=>location.reload();
+ box.replaceChildren(message,retry);
+ box.hidden=false;
+ if(parent!==window)parent.postMessage({type:'poimay-error',message},location.origin==='null'?'*':location.origin)
+}
+async function prepareField(){
+ const field=$('stage'),images=new Map();
+ for(const img of field.querySelectorAll('img[src]')){
+  if(img.getAttribute('src'))images.set(img.src,img)
+ }
+ // The stage, gripper, rails and captions also use CSS images.
+ for(const el of [field,...field.querySelectorAll('[style]')]){
+  for(const value of [el.style.backgroundImage,el.style.getPropertyValue('--picture')]){
+   for(const [,url] of value.matchAll(/url\(["']?([^"')]+)["']?\)/g)){
+    if(images.has(url))continue;
+    const img=new Image();
+    img.src=url;images.set(url,img)
+   }
+  }
+ }
+ await Promise.all([...images.values()].map(img=>img.decode()));
+}
+
 const imageKeys=new Set(),assets=[],pendingRounds=new Map();
 const params=new URLSearchParams(location.search),game_id=params.get('game');
 let manifest,source;
@@ -1240,9 +1268,7 @@ async function selectRelease(){
   state=rows.length?rows[0].published_at:null;
   if(state===null){
    withdrawn=true;
-   document.documentElement.classList.remove('loaded');
-   $('loadStatus').textContent='Игра не найдена или снята с публикации.';
-   $('loadStatus').hidden=false
+   playerError($('loadStatus'),'Игра не найдена или снята с публикации. Проверьте ссылку.')
   }else if(chosen&&Date.parse(state)!==Date.parse(chosen.version)){
    params.set('live','1');
    location.replace('play.html?'+params)
@@ -1367,7 +1393,10 @@ async function nextRound(t){
 }
 async function boot(){
  manifest=await selectRelease();
- if(!manifest)return;
+ if(!manifest){
+  if(!withdrawn)playerError($('loadStatus'),'Игра не найдена или снята с публикации. Проверьте ссылку.');
+  return
+ }
  source=JSON.parse(manifest.data);
  for(const round of source.rounds){
   for(const a of round.decor||[])if(Number.isInteger(a.img))a.img=source.images?.[a.img]
@@ -1381,6 +1410,8 @@ async function boot(){
  await Promise.allSettled(Object.entries(game.type.fonts).map(([id,f])=>installFont(id,f,false)));
  if(withdrawn)return;
  start(0);
+ await prepareField();
+ if(withdrawn)return;
  document.documentElement.classList.add('loaded');
  parent.postMessage({type:'poimay-ready',title:game.title},location.origin)
 }

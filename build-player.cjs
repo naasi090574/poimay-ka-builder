@@ -46,6 +46,7 @@ const runtime=[
  section('function placeAgain()', 'function previewEnding()').replace('buttons();syncEnding()','buttons()'),
  section('function textValue(id)','const textProp=').replace("$('typePanel').open&&!play&&!busy",'false'),
  'new ResizeObserver(()=>renderText()).observe(stageEl);',
+ section('function playerError(', 'async function loadPlayer()',read('games.js')),
  read('stream.js')
 ].join('\n');
 new Function(runtime);
@@ -58,7 +59,7 @@ ${css}
 #loadStatus:not([hidden]){display:grid}
 #loadStatus button{background:white;color:#24354a;padding:1rem}
 </style></head><body class="playmode">${stage}
-<div id="loadStatus" role="status">Загружаем игру…</div>
+<div id="loadStatus" role="status" hidden></div>
 <script>
 'use strict';
 ${runtime}

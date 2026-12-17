@@ -95,7 +95,7 @@ async function initialize(){
   await write(store=>store.delete(IDBKeyRange.bound('preview:','preview:'+(Date.now()-86400000))));
   editor();start(0);loadLibrary()
  }catch(err){
-  if(viewing)$('viewerMessage').textContent=err.message||'Не удалось открыть игру.';
+  if(viewing)playerError($('viewerMessage'),viewerParams.has('game')?undefined:err.message);
   else{
    currentId=null;
 
@@ -148,6 +148,33 @@ const publications={
  load(id){return read(this.key(id))},
  publish:cloud.publish,remove:cloud.remove
 };
+function playerError(box,message='Не удалось загрузить игру. Проверьте подключение к интернету и попробуйте ещё раз.'){
+ document.documentElement.classList.remove('loaded');
+ const retry=document.createElement('button');
+ retry.type='button';
+ retry.textContent='Повторить попытку';
+ retry.onclick=()=>location.reload();
+ box.replaceChildren(message,retry);
+ box.hidden=false;
+ if(parent!==window)parent.postMessage({type:'poimay-error',message},location.origin==='null'?'*':location.origin)
+}
+async function prepareField(){
+ const field=$('stage'),images=new Map();
+ for(const img of field.querySelectorAll('img[src]')){
+  if(img.getAttribute('src'))images.set(img.src,img)
+ }
+ // The stage, gripper, rails and captions also use CSS images.
+ for(const el of [field,...field.querySelectorAll('[style]')]){
+  for(const value of [el.style.backgroundImage,el.style.getPropertyValue('--picture')]){
+   for(const [,url] of value.matchAll(/url\(["']?([^"')]+)["']?\)/g)){
+    if(images.has(url))continue;
+    const img=new Image();
+    img.src=url;images.set(url,img)
+   }
+  }
+ }
+ await Promise.all([...images.values()].map(img=>img.decode()));
+}
 async function loadPlayer(){
  const preview=viewerParams.get('preview'),id=viewerParams.get('local');
  const data=viewerParams.has('game')?await cloud.publicGame(viewerParams.get('game')):preview&&/^\d{13}-[\da-f-]{36}$/.test(preview)?await read('preview:'+preview):
@@ -158,6 +185,7 @@ async function loadPlayer(){
  document.title=game.title;
  await Promise.allSettled(Object.entries(game.type.fonts).map(([id,f])=>installFont(id,f,false)));
  editor();start(0);
+ await prepareField();
  document.documentElement.classList.add('loaded');
  parent.postMessage({type:'poimay-ready',title:game.title},location.origin==='null'?'*':location.origin)
 }
