@@ -20,7 +20,7 @@ button.quiet:not(:focus-visible):not(:hover){opacity:0}
 <script>
 const frame=document.querySelector('iframe'),toggle=document.querySelector('button');
 const params=new URLSearchParams(location.search);
-const src=new URL('index.html',location.href);
+const src=new URL(params.has('game')?'play.html':'index.html',location.href);
 src.searchParams.set('viewer','1');
 for(const key of ['game','local','preview'])if(params.has(key))src.searchParams.set(key,params.get(key));
 src.searchParams.set('v','4');frame.src=src.href;
