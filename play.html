@@ -1196,6 +1196,67 @@ new ResizeObserver(()=>renderText()).observe(stageEl);
 const imageKeys=new Set(),assets=[],pendingRounds=new Map();
 const params=new URLSearchParams(location.search),game_id=params.get('game');
 let manifest,source;
+const path='published/'+encodeURIComponent(game_id)+'/';
+const mirrored=new Map();
+let tailRequest,withdrawn=false;
+function unpack(bytes,slots,info){
+ let offset=0;
+ const parts=new Map();
+ for(const i of slots){
+  const size=info.assets[i].bytes;
+  if(!Number.isSafeInteger(size)||size<=0)throw Error('Invalid entry');
+  parts.set(i,bytes.slice(offset,offset+size));offset+=size
+ }
+ if(offset!==bytes.byteLength)throw Error('Incomplete package');
+ for(const [i,part] of parts)mirrored.set(i,part)
+}
+async function openPack(){
+ let pending;
+ try{pending=parent.firstPack}catch{}
+ const bytes=await (pending||fetch(path+'start.bin',{cache:'no-cache',signal:AbortSignal.timeout(12000)}).then(r=>r.ok?r.arrayBuffer():null));
+ if(!bytes)throw Error('No mirror');
+ const size=new DataView(bytes).getUint32(0,true);
+ const info=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,4,size)));
+ if(!/^[a-f0-9]{64}$/.test(info.tail))throw Error('Invalid package');
+ unpack(bytes.slice(4+size),info.first,info);
+ return info
+}
+async function loadTail(){
+ const response=await fetch(path+manifest.tail+'.bin',{signal:AbortSignal.timeout(10000)});
+ if(!response.ok)throw Error('No remaining package');
+ const bytes=await response.arrayBuffer();
+ if(!await matches(bytes,{hash:manifest.tail,bytes:bytes.byteLength}))throw Error('Invalid package');
+ unpack(bytes,manifest.later,manifest)
+}
+async function selectRelease(){
+ // Check publication changes concurrently. Never wait for the database to show a valid mirror.
+ let state,chosen;
+ if(params.has('live'))return rpc('pk_play_manifest',{game_id});
+ fetch('https://nhruzmshflvowjrnfbvo.supabase.co/rest/v1/pk_releases?select=published_at&id=eq.'+encodeURIComponent(game_id),{
+  headers:{apikey:'sb_publishable_OoXSpxLr2XU3P5EVp2C_yQ_k7B_PMJI'},cache:'no-store',signal:AbortSignal.timeout(5000)
+ }).then(async r=>{
+  if(!r.ok)return;
+  const rows=await r.json();
+  state=rows.length?rows[0].published_at:null;
+  if(state===null){
+   withdrawn=true;
+   document.documentElement.classList.remove('loaded');
+   $('loadStatus').textContent='Игра не найдена или снята с публикации.';
+   $('loadStatus').hidden=false
+  }else if(chosen&&Date.parse(state)!==Date.parse(chosen.version)){
+   params.set('live','1');
+   location.replace('play.html?'+params)
+  }
+ }).catch(()=>{});
+ const info=await openPack().catch(()=>null);
+ if(state===null)return null;
+ if(info&&(!state||Date.parse(state)===Date.parse(info.version))){
+  chosen=info;
+  return info
+ }
+ mirrored.clear();
+ return rpc('pk_play_manifest',{game_id})
+}
 const cachePromise=Promise.resolve().then(()=>caches.open('poimay-assets-v1')).catch(()=>null);
 async function matches(buffer,meta){
  if(buffer.byteLength!==meta.bytes)return false;
@@ -1203,9 +1264,19 @@ async function matches(buffer,meta){
  return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')===meta.hash
 }
 async function obtain(order){
- const cache=await cachePromise,files=new Map();
+ const files=new Map();
+ if(manifest.tail&&order.some(i=>!mirrored.has(i))){
+  tailRequest??=loadTail().catch(()=>{tailRequest=null});
+  await tailRequest
+ }
+ await Promise.all(order.map(async i=>{
+  const bytes=mirrored.get(i);
+  if(bytes&&await matches(bytes,manifest.assets[i]))files.set(i,bytes)
+ }));
+ if(files.size===order.length)return files;
+ const cache=await cachePromise;
  const key=i=>new URL('./assets/'+manifest.assets[i].hash,location.href).href;
- if(cache)await Promise.all(order.map(async i=>{
+ if(cache)await Promise.all(order.filter(i=>!files.has(i)).map(async i=>{
   try{
    const hit=await cache.match(key(i));
    if(!hit)return;
@@ -1295,7 +1366,8 @@ async function nextRound(t){
  idx=n;loadRound()
 }
 async function boot(){
- manifest=await rpc('pk_play_manifest',{game_id});
+ manifest=await selectRelease();
+ if(!manifest)return;
  source=JSON.parse(manifest.data);
  for(const round of source.rounds){
   for(const a of round.decor||[])if(Number.isInteger(a.img))a.img=source.images?.[a.img]
@@ -1307,10 +1379,11 @@ async function boot(){
  game=validate({...first,rounds:[first.rounds[0],...rounds.slice(1)]});
  document.title=game.title;
  await Promise.allSettled(Object.entries(game.type.fonts).map(([id,f])=>installFont(id,f,false)));
+ if(withdrawn)return;
  start(0);
  document.documentElement.classList.add('loaded');
  parent.postMessage({type:'poimay-ready',title:game.title},location.origin)
 }
-boot().catch(err=>{console.warn(err);legacy()});
+boot().catch(err=>{console.warn(err);if(!withdrawn)legacy()});
 
 </script></body></html>

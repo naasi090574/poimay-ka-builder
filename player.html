@@ -20,10 +20,16 @@ button.quiet:not(:focus-visible):not(:hover){opacity:0}
 <script>
 const frame=document.querySelector('iframe'),toggle=document.querySelector('button');
 const params=new URLSearchParams(location.search);
+const id=params.get('game');
+if(/^[a-f0-9-]{36}$/i.test(id)){
+ // Start the large request alongside the iframe, before its engine is parsed.
+ window.firstPack=fetch('published/'+id+'/start.bin',{cache:'no-cache',signal:AbortSignal.timeout(12000)})
+  .then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
+}
 const src=new URL(params.has('game')?'play.html':'index.html',location.href);
 src.searchParams.set('viewer','1');
 for(const key of ['game','local','preview'])if(params.has(key))src.searchParams.set(key,params.get(key));
-src.searchParams.set('v','4');frame.src=src.href;
+src.searchParams.set('v','5');frame.src=src.href;
 let timer;
 function reveal(){
  toggle.classList.remove('quiet');
