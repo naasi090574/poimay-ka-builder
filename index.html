@@ -306,14 +306,14 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
 .gameCard .filelabel{font-size:12px}
 #gamesNotice{font-size:13px;overflow-wrap:anywhere;user-select:all}
 @media(max-width:600px){.gameCard{grid-template-columns:minmax(0,1fr)}.gameCard .cover{max-width:180px}.libraryHead{padding:10px}#gameList{padding:8px}}
-#account{width:min(420px,94vw);padding:22px;border:0;border-radius:18px;color:inherit}
-#account::backdrop{background:#18314988}
-#account h2{margin:0 auto 0 0;font-size:19px}
-#account input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px}
+#gameNaming,#account{width:min(420px,94vw);padding:22px;border:0;border-radius:18px;color:inherit}
+#gameNaming::backdrop,#account::backdrop{background:#18314988}
+#gameNaming h2,#account h2{margin:0 auto 0 0;font-size:19px}
+#gameNaming input,#account input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px}
 #accountNote,#cloudStatus{overflow-wrap:anywhere;color:var(--teal)}
 #accountNote{font-size:14px}
 #account [hidden]{display:none}
-#account .row{flex-wrap:wrap}
+#gameNaming .row,#account .row{flex-wrap:wrap}
 #keyAlignment{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
 #keyAlignment h3{margin:0 0 10px;font-size:15px}
 #keyAlignment .row{gap:6px;flex-wrap:wrap}
@@ -451,6 +451,14 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
 <div class="row"><button class="primary" type="submit">Войти</button><button type="button" id="signup">Регистрация</button></div>
 </form>
 <div id="signedIn" hidden><div class="row"><button id="sync" class="primary">Синхронизировать</button><button id="transfer">Перенести местные игры</button><button id="signout">Выйти</button></div></div>
+</dialog>
+<dialog id="gameNaming" aria-labelledby="namingTitle">
+ <form method="dialog" id="namingForm">
+  <h2 id="namingTitle">Новая игра</h2>
+  <p><label>Название в «Моих играх»<input id="libraryName" maxlength="120" required autofocus placeholder="Например, Собери подарки — звук Л" aria-describedby="namingHint"></label></p>
+  <p class="muted" id="namingHint">Это название видно только в библиотеке. Надпись для ребёнка можно изменить в разделе «Оформление» → «Название автомата».</p>
+  <div class="row"><button id="confirmName" class="primary" value="create">Создать игру</button><button type="button" id="cancelName">Отмена</button></div>
+ </form>
 </dialog>
 <dialog id="games" aria-labelledby="gamesTitle">
  <div class="libraryHead">
@@ -2010,7 +2018,7 @@ new ResizeObserver(()=>renderText()).observe(stageEl);
 
 </script>
 <script src="button-alignment.js?v=1"></script>
-<script src="cloud.js?v=3"></script>
-<script src="games.js?v=5"></script>
+<script src="cloud.js?v=5"></script>
+<script src="games.js?v=8"></script>
 <script>initialize();
 </script></body></html>

@@ -22,11 +22,12 @@ const cloud=(()=>{
    const raw=await res.text();
    if(!res.ok){
     let msg;try{msg=JSON.parse(raw).msg}catch{}
-    throw Error(msg==='Invalid login credentials'?'Проверь почту и пароль.':
+    const error=Error(msg==='Invalid login credentials'?'Проверь почту и пароль.':
      msg==='Email not confirmed'?'Подтверди почту по ссылке из письма.':
      res.status===409?'Версия игры изменилась. Синхронизируй библиотеку.':
      res.status===401?'Сеанс истёк. Войди снова.':res.status===429?'Слишком много попыток. Попробуй позже.':
-     res.status===413?'Игра слишком велика для загрузки. Уменьши изображения.':msg||'Ошибка Supabase ('+res.status+').')
+     res.status===413?'Игра слишком велика для загрузки. Уменьши изображения.':msg||'Ошибка Supabase ('+res.status+').');
+    error.status=res.status;throw error
    }
    return raw?JSON.parse(raw):null
   }finally{clearTimeout(timeout)}
@@ -72,7 +73,7 @@ const cloud=(()=>{
   return decode(JSON.parse(rows[0].snapshot))
  }
  function serial(fn){
-  const task=queue.then(fn);queue=task.catch(()=>{});return task
+  const task=queue.then(()=>navigator.locks?navigator.locks.request('poimay-sync',fn):fn());queue=task.catch(()=>{});return task
  }
  function localMeta(id,change){
   return write(store=>{
@@ -80,39 +81,100 @@ const cloud=(()=>{
    r.onsuccess=()=>{if(r.result&&r.result.owner===owner())store.put({...r.result,...change},metaKey(id))}
   })
  }
- async function upload(id){
-  const info=await read(metaKey(id));
+ async function upload(id,retry=true){
+  // Read the revision and its content from one IndexedDB snapshot.
+  const store=gameDB.transaction('files').objectStore('files');
+  const meta=store.get(metaKey(id)),content=store.get(dataKey(id));
+  await new Promise((ok,fail)=>{store.transaction.oncomplete=ok;store.transaction.onabort=()=>fail(store.transaction.error)});
+  const info=meta.result,data=content.result;
   if(!owner()||!info||info.owner!==owner()||info.starter)return;
   if(info.conflict)throw Error('В «Моих играх» выбери версию для «'+info.title+'».');
   if(info.revision===info.base&&info.base)return;
-  const data=await read(dataKey(id));
+  if(!data)throw Error('Не найдены данные игры.');
   const {title,comment,cover,created,modified,revision,base}=info;
   const parts=split({title,comment,cover,created,modified,data});
   const payload=parts.data,resources=JSON.stringify(parts.assets),resourceHash=await digest(resources);
   const changes={revision,payload,updated_at:new Date().toISOString()};
   // Only omit the resource column when the server revision and its hash both match.
   if(!base||info.resourceHash!==resourceHash)changes.resources=resources;
-  const rows=base?await api('pk_games?id=eq.'+id+'&revision=eq.'+base+'&select=id','PATCH',changes):
-   await api('pk_games?select=id','POST',{id,...changes});
-  if(!rows.length)throw Error('Игра менялась на другом устройстве. Синхронизируй библиотеку.');
-  await localMeta(id,{base:revision,resourceHash})
+  // Persist the attempted revision before sending. A lost response can
+  // otherwise make our own earlier save look like another device's edit.
+  if(info.pending&&info.pending!==revision)return reconcile(id,info,retry);
+  await localMeta(id,{pending:revision});
+  let rows;
+  try{
+   rows=base?await api('pk_games?id=eq.'+id+'&revision=eq.'+base+'&select=id','PATCH',changes):
+    await api('pk_games?select=id','POST',{id,...changes})
+  }catch(err){if(err.status!==409)throw err}
+  if(!rows?.length)return reconcile(id,{...info,pending:revision},retry);
+  await localMeta(id,{base:revision,resourceHash,pending:null,conflict:null})
+ }
+ async function reconcile(id,info,retry){
+  const [row]=await api('pk_games?select=revision&id=eq.'+id);
+  const remote=row?.revision;
+  if(remote&&remote===info.pending){
+   await localMeta(id,{base:remote,pending:null,resourceHash:null,conflict:null});
+   if(remote===info.revision)return
+  }else if((remote||null)===(info.base||null)){
+   await localMeta(id,{pending:null})
+  }else{
+   await localMeta(id,{conflict:remote||'deleted',pending:null,resourceHash:null});
+   throw Error('Выбери версию игры в «Моих играх».')
+  }
+  if(retry)return upload(id,false);
+  throw Error('Отправка не подтверждена. Повтори синхронизацию.')
+ }
+ let running,retryTimer;
+ function retryLater(err){
+  display('Локально · '+err.message);
+  if(err.status&&err.status<500&&err.status!==429)return;
+  clearTimeout(retryTimer);
+  retryTimer=setTimeout(background,30000)
+ }
+ function background(){
+  if(!owner()||viewing||running)return;
+  running=sync().catch(retryLater).finally(()=>{
+   running=null;
+   if($('games').open)runAction(()=>renderGames(true))
+  })
  }
  function schedule(){
   if(!owner()||viewing)return;
   clearTimeout(syncTimer);display('Сохранено на устройстве · ожидает отправки');
   syncTimer=setTimeout(()=>serial(async()=>{
-   const games=await catalog();
-   for(const g of games)if(!g.conflict&&g.revision!==g.base)await upload(g.id);
-   display(games.some(g=>g.conflict)?'Проверь версии в «Моих играх»':'Облако · '+auth.user.email)
-  }).catch(err=>display('Локально · '+err.message)),1100)
+   let failure;
+   for(const g of await catalog()){
+    if(g.conflict||g.starter||g.revision===g.base)continue;
+    try{await upload(g.id)}catch(err){failure=err}
+   }
+   if(failure)throw failure;
+   display((await catalog()).some(g=>g.conflict)?'Проверь версии в «Моих играх»':'Облако · '+auth.user.email)
+  }).catch(retryLater).finally(()=>{
+   if($('games').open)runAction(()=>renderGames(true))
+  }),1100)
  }
- async function download(row,local){
+ // Keep an independent draft before replacing either side of a conflict.
+ async function backup(info,data,label){
+  const copy=record(info.title+' ? '+label,info);
+  if(!data||info.owner!==owner())throw Error('Не удалось сохранить обе версии.');
+  validate(data);
+  await write(store=>insert(store,copy,data,false));
+  // Do not change the original cloud draft unless the backup reached the server.
+  await upload(copy.id)
+ }
+ async function remoteGame(row,local){
   const [remote]=await api('pk_games?select=revision,payload,resources&id=eq.'+row.id);
-  if(!remote)return;
+  if(local?.conflict&&remote?.revision!==local.conflict)throw Error('Облачная версия изменилась. Синхронизируй библиотеку и выбери версию снова.');
+  if(!remote)throw Error('Облачная игра не найдена.');
   const {title,cover,comment,created,modified,data}=decode({data:remote.payload,assets:JSON.parse(remote.resources)});
   validate(data);
   const info={id:row.id,title:String(title),cover:/^data:image\/(png|webp|jpeg);base64,/.test(cover)?cover:'',comment:String(comment||''),created,modified,
    owner:owner(),resourceHash:await digest(remote.resources),base:remote.revision,revision:remote.revision,published:row.published};
+  return {info,data}
+ }
+ async function download(row,local){
+  const {info,data}=await remoteGame(row,local);
+  if(local?.conflict)await backup(local,await read(dataKey(local.id)),'местная версия');
   await write(store=>{
    const r=store.get(metaKey(row.id));
    r.onsuccess=()=>{
@@ -126,8 +188,7 @@ const cloud=(()=>{
  }
  async function sync(){
   if(!owner())return;
-  clearTimeout(syncTimer);
-  await flush();
+  clearTimeout(syncTimer);clearTimeout(retryTimer);
   return serial(async()=>{
    display('Синхронизация…');
    const local=new Map((await catalog()).map(g=>[g.id,g]));
@@ -136,33 +197,47 @@ const cloud=(()=>{
     const part=await api('pk_games?select=id,revision,pk_releases(published_at)&order=id&limit=200&offset='+offset);
     rows.push(...part);if(part.length<200)break
    }
-   let conflicts=0;
+   let conflicts=0,failure;
    for(const row of rows){
     const g=local.get(row.id);local.delete(row.id);
     row.published=Date.parse(row.pk_releases?.published_at||row.pk_releases?.[0]?.published_at)||null;
-    if(!g||g.base===g.revision&&g.base!==row.revision)await download(row,g);
-    else if(row.revision===g.revision)await localMeta(g.id,{base:g.revision,resourceHash:g.base===g.revision?g.resourceHash:null,published:row.published,conflict:null});
-    else if(row.revision!==g.base){
-     conflicts++;await localMeta(g.id,{conflict:row.revision,resourceHash:null,published:row.published})
-    }else{
-     await localMeta(g.id,{published:row.published,conflict:null});await upload(g.id)
-    }
+    try{
+     if(g&&row.revision===g.pending){
+      await localMeta(g.id,{base:g.pending,pending:null,resourceHash:null,published:row.published,conflict:null});
+      await upload(g.id)
+     }else if(!g||g.base===g.revision&&g.base!==row.revision)await download(row,g);
+     else if(row.revision===g.revision)await localMeta(g.id,{base:g.revision,resourceHash:g.base===g.revision?g.resourceHash:null,published:row.published,conflict:null});
+     else if(row.revision!==g.base){
+      conflicts++;await localMeta(g.id,{conflict:row.revision,resourceHash:null,published:row.published})
+     }else{
+      await localMeta(g.id,{published:row.published,conflict:null});await upload(g.id)
+     }
+    }catch(err){failure=err}
    }
    for(const g of local.values()){
-    if(g.base){
-     conflicts++;await localMeta(g.id,{conflict:'deleted',published:null})
-    }else await upload(g.id)
+    try{
+     if(g.base){
+      conflicts++;await localMeta(g.id,{conflict:'deleted'})
+     }else await upload(g.id)
+    }catch(err){failure=err}
    }
+   if(failure)throw failure;
    display(conflicts?'Проверь версии в «Моих играх» · '+conflicts:'Синхронизировано · '+auth.user.email)
   })
  }
  async function resolve(info,keepLocal){
-  if(!confirm(keepLocal?'Использовать эту локальную версию в облаке?':'Заменить местные правки облачной версией?'))return;
+  if(!confirm(keepLocal?'Оставить местную версию основной? Облачную сохраним отдельной игрой.':'Оставить облачную версию основной? Местную сохраним отдельной игрой.'))return;
   await serial(async()=>{
+   const fresh=await read(metaKey(info.id));
+   if(!fresh?.conflict||fresh.conflict!==info.conflict||fresh.revision!==info.revision)throw Error('Обнови список игр.');
    if(keepLocal){
-    await localMeta(info.id,{base:info.conflict==='deleted'?null:info.conflict,conflict:null});
+    if(fresh.conflict!=='deleted'){
+     const remote=await remoteGame(fresh,fresh);
+     await backup(remote.info,remote.data,'облачная версия')
+    }
+    await localMeta(info.id,{base:info.conflict==='deleted'?null:info.conflict,conflict:null,pending:null,resourceHash:null});
     await upload(info.id)
-   }else await download(info,info)
+   }else await download(fresh,fresh)
   });
   await showGames()
  }
@@ -171,7 +246,16 @@ const cloud=(()=>{
   display('Подготовка публикации…');
   await flush();
   return serial(async()=>{
-   if((await read(metaKey(id)))?.starter)await localMeta(id,{starter:false});
+   const original=await read(metaKey(id));
+   if(!original.owner){
+    await write(store=>{
+     const r=store.get(metaKey(id));
+     r.onsuccess=()=>{
+      if(!r.result||r.result.owner){store.transaction.abort();return}
+      store.put({...r.result,owner:owner(),starter:false,published:null,localArchive:!!r.result.published},metaKey(id))
+     }
+    })
+   }else if(original.starter)await localMeta(id,{starter:false});
    await upload(id);
    const item=await read(metaKey(id));
    if(item.owner!==owner())throw Error('Сначала перенеси игру в свой кабинет.');
@@ -209,7 +293,7 @@ const cloud=(()=>{
     const req=store.get(metaKey(g.id));
     req.onsuccess=()=>{
      if(!req.result||req.result.owner)return;
-     store.put({...req.result,owner:owner(),revision:uid(),published:null},metaKey(g.id))
+     store.put({...req.result,owner:owner(),revision:uid(),localArchive:!!req.result.published,published:null},metaKey(g.id))
     }
    }
    if(games.some(g=>g.id===currentId))store.put(currentId,activeKey())
@@ -258,10 +342,10 @@ const cloud=(()=>{
   $('transfer').onclick=handle(async()=>{await flush();await migrate();await sync();$('account').close();await showGames()});
   $('account').onkeydown=e=>e.stopPropagation();
   if(owner())display('Личный кабинет · '+auth.user.email);
-  window.addEventListener('online',()=>{if(owner())sync().catch(err=>display(err.message))});
+  window.addEventListener('online',background);
   window.addEventListener('storage',e=>{
    if(e.key===loginKey&&session()?.user.id!==auth?.user.id)flush().then(()=>location.reload()).catch(err=>display(err.message))
   })
  }
- return {owner,activeKey,sync,setup,schedule,publicGame,publish,remove,erase,resolve,display,account}
+ return {owner,activeKey,sync,background,setup,schedule,publicGame,publish,remove,erase,resolve,display,account}
 })();
