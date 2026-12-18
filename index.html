@@ -462,7 +462,7 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
 </dialog>
 <dialog id="games" aria-labelledby="gamesTitle">
  <div class="libraryHead">
-  <div class="row"><h2 id="gamesTitle">Мои игры</h2><button id="newGame" class="primary small">+ Новая игра</button><button id="closeGames" class="small">Закрыть</button></div>
+  <div class="row"><h2 id="gamesTitle">Мои игры</h2><button id="restoreGames" class="small">Импорт игр</button><input id="gameFiles" type="file" accept=".json" multiple hidden><button id="newGame" class="primary small">+ Новая игра</button><button id="closeGames" class="small">Закрыть</button></div>
   <p class="muted" id="storageHint"></p>
   <p id="gamesNotice" role="status"></p>
  </div>
@@ -2019,6 +2019,6 @@ new ResizeObserver(()=>renderText()).observe(stageEl);
 </script>
 <script src="button-alignment.js?v=1"></script>
 <script src="cloud.js?v=5"></script>
-<script src="games.js?v=8"></script>
+<script src="games.js?v=9"></script>
 <script>initialize();
 </script></body></html>

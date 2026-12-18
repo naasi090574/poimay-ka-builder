@@ -352,3 +352,29 @@ $('myGames').onclick=()=>runAction(showGames);
 $('closeGames').onclick=()=>$('games').close();
 $('newGame').onclick=()=>askGameName();
 $('games').addEventListener('keydown',e=>e.stopPropagation());
+
+$('restoreGames').onclick=()=>$('gameFiles').click();
+$('gameFiles').onchange=()=>{
+ const files=Array.from($('gameFiles').files);
+ $('gameFiles').value='';
+ if(!files.length)return;
+ runAction(async()=>{
+  const account=cloud.owner(),entries=[];
+  for(const file of files){
+   const value=JSON.parse(await file.text());
+   const games=Array.isArray(value?.poimayLibrary)?value.poimayLibrary:[{name:file.name.replace(/\.json$/i,''),data:value}];
+   for(const {name,data} of games){
+    const checked=validate(data);
+    entries.push({info:record(String(name||checked.title).slice(0,120)),data})
+   }
+  }
+  if(account!==cloud.owner())throw Error('Аккаунт изменился. Повтори импорт.');
+  await write(store=>{
+   for(const {info,data} of entries)insert(store,info,data,false)
+  });
+  await renderGames();
+  $('gameList').scrollTop=0;
+  notice('Добавлено игр · '+entries.length);
+  cloud.schedule()
+ })
+};
