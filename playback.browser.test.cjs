@@ -170,6 +170,7 @@ test('arrange the real editor, start 12 rounds with Supabase blocked, finish nav
  const frame=player.frames().find(f=>f.url().includes('play.html'));
  assert(frame);
  assert.equal(await frame.evaluate(()=>game.rounds.length),12);
+ assert.deepEqual(await frame.evaluate(()=>game.toyShadow),{enabled:true,strength:41,size:112,softness:78});
  assert.equal(await frame.evaluate(()=>game.rounds.every(r=>r.items.every(i=>i.img.startsWith('blob:')))),true);
  assert(requests.some(url=>url.endsWith(bundle.tail+'.bin')));
  const count=requests.length;

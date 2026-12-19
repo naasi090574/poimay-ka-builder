@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const {pack,main}=require('./mirror.cjs');
 const id='11111111-2222-4333-8444-555555555555';
 const snapshot=title=>JSON.stringify({
- data:JSON.stringify({title,owner_id:'private',draft:'private',rounds:[
+ data:JSON.stringify({title,owner_id:'private',draft:'private',toyShadow:{enabled:true,strength:41,size:112,softness:78},rounds:[
   {items:[{img:{pkAsset:1}}]},{items:[{img:{pkAsset:0}},{img:{pkAsset:1}}]}
  ]}),
  assets:['later','first','private'].map(s=>'data:image/webp;base64,'+Buffer.from(s).toString('base64'))
@@ -15,6 +15,8 @@ test('preserves asset bytes and rejects sensitive text',()=>{
  const size=start.readUInt32LE(0);
  assert.equal(start.slice(size+4).toString(),'first');
  assert.equal(rest.toString(),'later');
+ const info=JSON.parse(start.subarray(4,size+4));
+ assert.deepEqual(JSON.parse(info.data).toyShadow,{enabled:true,strength:41,size:112,softness:78});
  assert(!start.includes('private'));
  assert.throws(()=>pack(snapshot('example@example.org'),'v2'));
 });
