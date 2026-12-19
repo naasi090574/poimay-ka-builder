@@ -8,7 +8,7 @@ const http=require('node:http');
 const {chromium}=require('playwright');
 const {pack}=require('./mirror.cjs');
 const id='11111111-2222-4333-8444-555555555555';
-const version='2026-12-19T12:00:00Z';
+let version='2026-12-19T12:00:00Z';
 test('arrange the real editor, start 12 rounds with Supabase blocked, finish navigation offline', {timeout:90000},async t=>{
  let bundle;
  const server=http.createServer((req,res)=>{
@@ -191,5 +191,30 @@ test('arrange the real editor, start 12 rounds with Supabase blocked, finish nav
   assert.deepEqual(result,{idx:i,images:4,visible:true,message:true,shadows:true});
  }
  assert.equal(requests.filter(u=>/^https?:/.test(u)).length,requests.slice(0,count).filter(u=>/^https?:/.test(u)).length);
+ assert.deepEqual(errors,[]);
+ await context.setOffline(false);
+ const stable=player.url();
+ const embed=await editor.evaluate(id=>geniallyCode(id),id);
+ const status=v=>editor.evaluate(([id,v])=>staticReleaseStatus(id,Date.parse(v)),[id,v]);
+ assert.equal(await status(version),'ready');
+ const imageBytes=f=>f.evaluate(async()=>Array.from(new Uint8Array(await (await fetch(game.rounds[0].items[0].img)).arrayBuffer())));
+ const prior=await imageBytes(frame);
+ const slot=JSON.parse(json).rounds[0].items[0].img.pkAsset;
+ assets[slot]=assets[JSON.parse(json).rounds[1].items[1].img.pkAsset];
+ const nextVersion='2026-12-19T13:00:00Z';
+ assert.equal(await status(nextVersion),'older');
+ version=nextVersion;
+ bundle=pack(JSON.stringify({data:json,assets}),version);
+ assert.deepEqual(await imageBytes(frame),prior);
+ await player.reload();
+ await player.waitForFunction(()=>document.body.classList.contains('ready'));
+ const updated=player.frames().find(f=>f.url().includes('play.html'));
+ const after=await imageBytes(updated);
+ assert.notDeepEqual(after,prior);
+ assert.deepEqual(after,Array.from(Buffer.from(assets[slot].split(',')[1],'base64')));
+ assert.equal(player.url(),stable);
+ assert.equal(await editor.evaluate(id=>geniallyCode(id),id),embed);
+ assert.equal(await status(version),'ready');
+ assert.deepEqual(await updated.evaluate(()=>game.toyShadow),data.game.toyShadow);
  assert.deepEqual(errors,[]);
 });

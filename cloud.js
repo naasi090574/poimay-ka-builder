@@ -353,5 +353,18 @@ const cloud=(()=>{
    if(e.key===loginKey&&session()?.user.id!==auth?.user.id)flush().then(()=>location.reload()).catch(err=>display(err.message))
   })
  }
- return {owner,activeKey,sync,background,setup,schedule,publicGame,publish,remove,erase,resolve,display,account}
+ async function delivery(id,published){
+  try{
+   const r=await fetch(origin+'/rest/v1/rpc/pk_delivery',{
+    method:'POST',headers:{apikey,Authorization:'Bearer '+await token(),'Content-Type':'application/json'},
+    body:JSON.stringify({game:id,stamp:new Date(published).toISOString()}),signal:AbortSignal.timeout(4500)
+   });
+   if(r.status===404)return 'Быстрый запуск ещё не настроен. Доступна резервная сборка по расписанию.';
+   if(!r.ok)return 'Ошибка проверки запуска (HTTP '+r.status+').';
+   const status=await r.json();
+   if(status==='accepted')return Date.now()-published>=600000?'GitHub принял запрос, но сайт не обновился за 10 минут. Проверь журнал сборки.':'GitHub принял запрос на сборку.';
+   return status||''
+  }catch{return 'Нет связи с сервером публикации.'}
+ }
+ return {delivery,owner,activeKey,sync,background,setup,schedule,publicGame,publish,remove,erase,resolve,display,account}
 })();

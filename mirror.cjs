@@ -49,6 +49,31 @@ function pack(snapshot,version){
  const prefix=Buffer.alloc(4);prefix.writeUInt32LE(info.length);
  return {start:Buffer.concat([prefix,info,...first.map(i=>files.get(i))]),rest,tail:hash(rest)}
 }
+async function preservePrevious(out,id,failedVersion,reason){
+ const dir=out+'/published/'+id;
+ fs.mkdirSync(dir,{recursive:true});
+ const base='https://naasi090574.github.io/poimay-ka-builder/published/'+id+'/';
+ const read=async file=>{
+  const r=await fetch(base+file+'?check='+Date.now(),{signal:AbortSignal.timeout(30000)});
+  if(file==='ready.json'&&r.status===404)return null;
+  if(!r.ok)throw Error('Previous package HTTP '+r.status);
+  return Buffer.from(await r.arrayBuffer())
+ };
+ const raw=await read('ready.json');
+ const previous=raw&&JSON.parse(raw);
+ if(previous?.version){
+  const start=await read('start.bin');
+  const info=JSON.parse(start.subarray(4,4+start.readUInt32LE(0)));
+  if(start.length!==previous.startBytes||info.version!==previous.version||info.tail!==previous.tail||!/^[a-f0-9]{64}$/.test(info.tail))throw Error('Previous package mismatch');
+  fs.writeFileSync(dir+'/start.bin',start);
+  if(previous.tailBytes){
+   const tail=await read(info.tail+'.bin');
+   if(tail.length!==previous.tailBytes||hash(tail)!==info.tail)throw Error('Previous resources mismatch');
+   fs.writeFileSync(dir+'/'+info.tail+'.bin',tail)
+  }
+ }
+ fs.writeFileSync(dir+'/ready.json',JSON.stringify({...previous,failedVersion,reason}))
+}
 async function main(out='_site'){
  const rows=await catalog(),revision=hash(JSON.stringify([process.env.GITHUB_SHA,rows]));
  const url='https://naasi090574.github.io/poimay-ka-builder/revision.txt?check='+Date.now();
@@ -58,13 +83,18 @@ async function main(out='_site'){
  }
  fs.mkdirSync(out);
  for(const f of ['index.html','player.html','play.html','cloud.js','collection.js','gripper.js','button-alignment.js','games.js'])fs.copyFileSync(__dirname+'/'+f,out+'/'+f);
- for(const {id,published_at} of rows){
+ // Bound peak memory while downloading independent snapshots in parallel.
+ const queue=rows.slice();
+ async function worker(){
+ while(queue.length){
+  const {id,published_at}=queue.shift();
   const [row]=await get('select=snapshot,published_at&id=eq.'+id);
   if(row?.published_at!==published_at)throw Error('Publication changed during build');
   let bundle;
-  try{bundle=pack(row.snapshot,published_at)}catch{
-   // A rejected release must not keep an unrelated, withdrawn game online.
-   console.warn('::warning::Excluded a release requiring review. Live playback remains available.');
+  try{bundle=pack(row.snapshot,published_at)}catch(error){
+   const reason=error.message==='Review public text'?'text':error.message==='Review image metadata'?'metadata':'assets';
+   console.warn('::warning::Release validation failed: '+reason);
+   await preservePrevious(out,id,published_at,reason);
    continue
   }
   const {start,rest,tail}=bundle;
@@ -75,9 +105,11 @@ async function main(out='_site'){
   fs.writeFileSync(dir+'/ready.json',JSON.stringify({version:published_at,startBytes:start.length,tailBytes:rest.length,tail}));
   console.log('Start and remaining bytes:',start.length,rest.length)
  }
+ }
+ await Promise.all([worker(),worker()]);
  if(JSON.stringify(rows)!==JSON.stringify(await catalog()))throw Error('Release list changed');
  fs.writeFileSync(out+'/revision.txt',revision);
  if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,'deploy=true\n')
 }
 module.exports={pack,main};
-if(require.main===module)main().catch(e=>{console.error('Site build failed:',e.name);process.exitCode=1});
+if(require.main===module)main().catch(e=>{console.error('Site build failed:',e.name,/^(Release HTTP|Previous |Publication changed|Release list changed)/.test(e.message)?e.message:'Check release data and connectivity');process.exitCode=1});

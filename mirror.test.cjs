@@ -31,6 +31,7 @@ test('publish, update, unchanged, withdraw, database unavailable',async t=>{
  global.fetch=async url=>{
   if(url.includes('revision.txt?'))return new Response(fs.readFileSync(dir+'/b/revision.txt'));
   const u=new URL(url);
+  if(u.pathname.includes('/published/'))return new Response(fs.readFileSync(dir+'/b/published/'+id+'/'+u.pathname.split('/').pop()));
   assert.equal(u.pathname,'/rest/v1/pk_releases');
   if(u.searchParams.has('id'))return Response.json([{...rows[0],snapshot:snapshot(title)}]);
   return Response.json(rows.slice(Number(u.searchParams.get('offset'))))
@@ -43,6 +44,13 @@ test('publish, update, unchanged, withdraw, database unavailable',async t=>{
  assert.equal(JSON.parse(fs.readFileSync(dir+'/b/published/'+id+'/ready.json')).version,rows[0].published_at);
  process.env.GITHUB_EVENT_NAME='schedule';
  await main(dir+'/c');assert(!fs.existsSync(dir+'/c'));
+ title='blocked@example.org';rows[0].published_at='2026-03-01T00:00:00Z';
+ await main(dir+'/bad');
+ assert.deepEqual(fs.readFileSync(dir+'/bad'+path),fs.readFileSync(dir+'/b'+path));
+ const rejected=JSON.parse(fs.readFileSync(dir+'/bad/published/'+id+'/ready.json'));
+ assert.equal(rejected.failedVersion,rows[0].published_at);
+ assert.equal(rejected.reason,'text');
+ assert.equal(fs.readFileSync(dir+'/bad/published/'+id+'/'+rejected.tail+'.bin').toString(),'later');
  rows=[];await main(dir+'/d');assert(!fs.existsSync(dir+'/d'+path));
  assert(fs.existsSync(dir+'/d/player.html'));
  global.fetch=async()=>new Response('',{status:503});
@@ -65,7 +73,7 @@ test('all twelve rounds are prepared before ready; Supabase offline and no later
   fetch:async url=>{
    calls.push(String(url));
    if(String(url).includes('supabase.co'))throw Error('offline');
-   if(String(url).endsWith('/start.bin'))return new Response(bundle.start);
+   if(new URL(url,'http://localhost').pathname.endsWith('/start.bin'))return new Response(bundle.start);
    if(String(url).endsWith('/'+bundle.tail+'.bin'))return new Response(bundle.rest);
    throw Error('unexpected network request')
   },

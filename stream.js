@@ -24,7 +24,7 @@ async function openPack(){
  let pending;
  try{pending=parent.firstPack}catch{}
  let bytes=await pending?.catch(()=>null);
- if(!bytes)bytes=await fetchPackage(path+'start.bin');
+ if(!bytes)bytes=await fetchPackage(path+'start.bin?check='+Date.now());
  const size=new DataView(bytes).getUint32(0,true);
  const info=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,4,size)));
  if(!/^[a-f0-9]{64}$/.test(info.tail))throw Error('Invalid package');

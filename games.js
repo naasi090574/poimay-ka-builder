@@ -244,23 +244,38 @@ function geniallyCode(id){
 async function staticReleaseStatus(id,published){
  try{
   const url=new URL('published/'+encodeURIComponent(id)+'/ready.json',location.href);
+  url.searchParams.set('check',Date.now());
   const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(5000)});
-  if(!response.ok)return 'pending';
+  if(!response.ok)return response.status===404?'pending':'HTTP '+response.status;
   const info=await response.json();
-  if(!Number.isFinite(Date.parse(info.version))||!Number.isSafeInteger(info.startBytes)||info.startBytes<=0||!Number.isSafeInteger(info.tailBytes)||info.tailBytes<0)return 'pending';
+  if(Date.parse(info.failedVersion)===Number(published))return 'Ошибка упаковки. '+(info.reason==='text'?'Проверь текст на ссылки, контакты и длинные номера.':info.reason==='metadata'?'Сохрани изображения без метаданных EXIF и загрузи заново.':'Проверь изображения и шрифты.');
+  if(!Number.isFinite(Date.parse(info.version))||!Number.isSafeInteger(info.startBytes)||info.startBytes<=0||!Number.isSafeInteger(info.tailBytes)||info.tailBytes<0)return 'Повреждён файл готовности';
   return Date.parse(info.version)===Number(published)?'ready':'older'
- }catch{return 'pending'}
+ }catch(e){return e.name==='TimeoutError'?'Сайт не ответил за 5 секунд':'Не удалось прочитать статус сайта'}
 }
 async function copyReadyCode(id,published){
- const state=await staticReleaseStatus(id,published);
- if(state==='ready'){await copyPublished(geniallyCode(id));return true}
- if(state==='older'){
-  if(confirm('Новая версия ещё готовится. Скопировать прежний код? Ссылка останется прежней и обновится после сборки.')){
-   await copyPublished(geniallyCode(id));return true
-  }
+ // The embed is permanent and can be copied even when Pages is unreachable.
+ await copyPublished(geniallyCode(id));
+ if($('gamesNotice').textContent==='Скопировано.')notice('Код скопирован. После обновления игры менять его не нужно. Готовность игры показана в карточке.')
+}
+let pagesRun,checkedAt=0;
+async function buildProgress(published){
+ if(Date.now()-checkedAt>60000){
+  checkedAt=Date.now();
+  pagesRun=fetch('https://api.github.com/repos/naasi090574/poimay-ka-builder/actions/workflows/pages.yml/runs?branch=main&per_page=1',{
+   cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(4000)
+  }).then(r=>r.ok?r.json():null).then(data=>data?.workflow_runs?.[0]).catch(()=>null)
  }
- notice('Игра сохранена в облаке. Код будет готов после сборки сайта. Позже нажми «Копировать код для Genially».');
- return false
+ const run=await pagesRun;
+ if(!run||Date.parse(run.created_at)<published-1000)return '';
+ if(run.conclusion==='failure')return 'Последняя сборка завершилась ошибкой. Открой журнал GitHub.';
+ if(run.conclusion==='cancelled')return 'Последняя сборка отменена.';
+ if(run.conclusion==='timed_out')return 'GitHub остановил сборку по тайм-ауту.';
+ if(Date.now()-published>=600000)return '';
+ if(run.status==='queued'||run.status==='pending')return 'Сборка в очереди GitHub.';
+ if(run.status==='in_progress')return 'GitHub собирает сайт.';
+ if(run.conclusion==='success')return 'Сборка завершена. Проверяем версию на сайте.';
+ return ''
 }
 function gameCard(info){
  const id=info.id,card=document.createElement('article');
@@ -344,11 +359,32 @@ function gameCard(info){
   button('.sharing','Копировать код для Genially',()=>copyReadyCode(id,published));
   const readiness=document.createElement('span');
   readiness.textContent=' · Проверяем готовность сайта…';state.append(readiness);
+  let checking=false,timer;
   const check=async()=>{
-   const result=await staticReleaseStatus(id,published);
-   readiness.textContent=result==='ready'?' · Готова для Genially':result==='older'?' · Прежняя версия работает, новая готовится':' · Ожидается сборка сайта';
-   if(result!=='ready'&&card.isConnected&&$('games').open)setTimeout(()=>{if(card.isConnected&&$('games').open)check()},30000)
+   if(checking)return;
+   checking=true;clearTimeout(timer);
+   try{
+    const result=await staticReleaseStatus(id,published);
+    if(result==='ready'){readiness.textContent=' · Готова для Genially';retry.hidden=true;return}
+    const age=Date.now()-Number(published);
+    const expired=age>=600000||age< -60000;
+    const pending=result==='older'||result==='pending';
+    let reason=pending?'':result;
+    if(pending&&age>15000)reason=await buildProgress(published)||await cloud.delivery(id,published);
+    const old=result==='older'?'По ссылке пока открывается прежняя версия. ':'';
+    readiness.textContent=' · '+old+(reason||(expired?'За 10 минут сайт не подтвердил новую версию. Проверь статус или повтори публикацию.':'Ждём подтверждения сайта…'));
+    if(expired||reason.includes('журнал')){
+     const log=document.createElement('a');
+     log.href='https://github.com/naasi090574/poimay-ka-builder/actions/workflows/pages.yml';
+     log.target='_blank';log.rel='noopener';log.textContent=' Журнал сборок';readiness.append(log)
+    }
+    retry.hidden=false;
+    if(!expired&&!result.startsWith('Ошибка упаковки')&&card.isConnected&&$('games').open)
+     timer=setTimeout(()=>{if(card.isConnected&&$('games').open)check()},age<90000?6000:20000)
+   }finally{checking=false}
   };
+  const retry=button('.sharing','Проверить статус',check);
+  retry.hidden=true;
   check();
   button('.sharing','Создать копию из публикации',async()=>{
    const data=await cloud.publicGame(id);validate(data);
