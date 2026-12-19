@@ -14,7 +14,10 @@ body:not(.playmode) #window.editable .toy{pointer-events:auto;touch-action:none;
 #tools output{color:#087f85}
 
 #decor{position:absolute;inset:0;pointer-events:none;z-index:1}
-#toys{position:absolute;inset:0;pointer-events:none;z-index:2}
+#toys,#toyShadows{position:absolute;inset:0;pointer-events:none;z-index:2}
+#toyShadows{overflow:hidden}
+.toy-contact-shadow{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
+.toy-contact-shadow[hidden]{display:none}
 #carried{grid-template:100% / 100%;z-index:11;pointer-events:none;transform-origin:center}
 #carried:empty{display:none}
 #carried img,.toy img{min-width:0;min-height:0;display:block}
@@ -215,7 +218,7 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
 #loadStatus{position:fixed;inset:0;z-index:99999;place-items:center;color:#24354a;text-shadow:0 0 4px white,0 0 8px white;padding:2rem;text-align:center}
 #loadStatus:not([hidden]){display:grid}
 #loadStatus button{background:white;color:#24354a;padding:1rem}
-</style></head><body class="playmode"><div id="stageShell"><div class="stage" id="stage"><div class="carried" id="carried"></div><div class="controls" id="keyLayer"><button id="sound"><span id="soundIcon"></span></button><button id="restart">↻</button><button id="home">⌂</button></div><div id="typeLayer"></div><div id="guide"><span id="guideName"></span></div><div class="overlay hide" id="welcome"><div class="finish"><h3 id="startTitle"></h3><button class="primary" id="begin">Начать</button></div></div><div class="gameinfo"><div class="task" id="task"></div><div class="progress" id="progress"></div></div><div class="bag" id="basket"><output id="total" hidden></output><div class="bagtitle" id="bagtitle">Мои игрушки</div><div class="bagbody" id="bag"></div></div><div class="machine" id="machine"><div class="marquee" id="marquee">✦ ПОЙМАЙ ИГРУШКУ ✦</div><div class="window" id="window"><div class="rail" id="rail"></div><div id="decor" aria-hidden="true"></div><div class="dropzone" id="drop"><i></i></div><div id="toys"></div><div class="claw" id="claw">
+</style></head><body class="playmode"><div id="stageShell"><div class="stage" id="stage"><div class="carried" id="carried"></div><div class="controls" id="keyLayer"><button id="sound"><span id="soundIcon"></span></button><button id="restart">↻</button><button id="home">⌂</button></div><div id="typeLayer"></div><div id="guide"><span id="guideName"></span></div><div class="overlay hide" id="welcome"><div class="finish"><h3 id="startTitle"></h3><button class="primary" id="begin">Начать</button></div></div><div class="gameinfo"><div class="task" id="task"></div><div class="progress" id="progress"></div></div><div class="bag" id="basket"><output id="total" hidden></output><div class="bagtitle" id="bagtitle">Мои игрушки</div><div class="bagbody" id="bag"></div></div><div class="machine" id="machine"><div class="marquee" id="marquee">✦ ПОЙМАЙ ИГРУШКУ ✦</div><div class="window" id="window"><div class="rail" id="rail"></div><div id="decor" aria-hidden="true"></div><div class="dropzone" id="drop"><i></i></div><div id="toyShadows" aria-hidden="true"></div><div id="toys"></div><div class="claw" id="claw">
 <div class="wire" id="cord"></div>
 <div id="mount"></div>
 <div id="pincer">
@@ -674,14 +677,18 @@ function readEnding(src={},safe=()=> ''){
  return {window:src?.window!==false,dim:src?.dim!==false,again:src?.again!==false,img:safe(src?.img),moved:!!src?.moved,
   ...defaults({dimLevel:['',0,100,33],scale:['',25,300,100],x:['',0,100,50],y:['',0,100,80]},src)}
 }
-function standard(){return {ending:readEnding(),type:typography(),look:readLook(),rig:standardRig(),shared:true,decor:Array.from({length:35},(_,i)=>ball(i))}}
+const toyShadowSpec={
+ strength:['Интенсивность',0,85,32],size:['Размер',50,150,100],softness:['Мягкость',0,100,65]
+};
+function readToyShadow(src={}){return {enabled:src?.enabled===true,...defaults(toyShadowSpec,src)}}
+function standard(){return {toyShadow:readToyShadow(),ending:readEnding(),type:typography(),look:readLook(),rig:standardRig(),shared:true,decor:Array.from({length:35},(_,i)=>ball(i))}}
 function readExtras(d,safeimg){
   const rig={...defaults(rigSpec,d.rig),...rigDetails(d.rig)};
   rig.rail=readRail(d.rig?.rail,safeimg);
   for(const id in parts)rig[id]=safeimg(d.rig?.[id]);
   rig.right=Math.max(rig.right,rig.left+1);
   rig.home=clamp(rig.home,rig.left,rig.right);
- return {ending:readEnding(d.ending,safeimg),type:typography(d.type,safeimg),look:readLook(d.look,safeimg),rig,shared:d.shared!==false,decor:Array.isArray(d.decor)?readSet(d,d.decor,safeimg):standard().decor}
+ return {toyShadow:readToyShadow(d.toyShadow),ending:readEnding(d.ending,safeimg),type:typography(d.type,safeimg),look:readLook(d.look,safeimg),rig,shared:d.shared!==false,decor:Array.isArray(d.decor)?readSet(d,d.decor,safeimg):standard().decor}
 }
 function readSet(d,list,safeimg){
   return Array.isArray(list)?list.slice(0,150).map(a=>({
@@ -748,6 +755,46 @@ function shuffledCenters(list){
  return original
 }
 
+async function toyVisualBounds(it,box,renderedImage){
+ const p=layout(it),angle=it.angle*Math.PI/180;
+ const sin=Math.sin(angle),cos=Math.cos(angle);
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+ let scale;
+ if(it.img){
+  const img=renderedImage||new Image();
+  if(!renderedImage)img.src=it.img;
+  if(!img.complete||!img.naturalWidth)await img.decode();
+  const k=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight));
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*k));
+  canvas.height=Math.max(1,Math.round(img.naturalHeight*k));
+  ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  scale=Math.min(p.w*box.width/box.height/canvas.width,p.h/canvas.height)
+ }else{
+  const em=160,font=getComputedStyle($('toys')).fontFamily;
+  const text=it.emoji||'🎁';
+  ctx.font=em+'px '+font;
+  canvas.width=Math.ceil(ctx.measureText(text).width)+em;
+  canvas.height=em*2;
+  ctx.font=em+'px '+font;ctx.textAlign='center';
+  const metrics=ctx.measureText(text);
+  ctx.fillText(text,canvas.width/2,em+(metrics.fontBoundingBoxAscent-metrics.fontBoundingBoxDescent)/2);
+  scale=toyFont(it)*stageEl.getBoundingClientRect().width*game.look.machine.scale/100/box.height/em
+ }
+ const {width:w,height:h}=canvas,pixels=ctx.getImageData(0,0,w,h).data;
+ let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  if(pixels[4*(y*w+x)+3]<12)continue;
+  const px=x+.5-w/2,py=y+.5-h/2,xx=px*cos-py*sin,yy=px*sin+py*cos;
+  const margin=(Math.abs(cos)+Math.abs(sin))/2;
+  left=Math.min(left,xx-margin);right=Math.max(right,xx+margin);
+  top=Math.min(top,yy-margin);bottom=Math.max(bottom,yy+margin)
+ }
+ if(!Number.isFinite(bottom))throw Error('empty');
+ const ratio=box.width/box.height;
+ return {left:left*scale/ratio,right:right*scale/ratio,top:top*scale,bottom:bottom*scale}
+}
+async function toyBottomOffset(it,box){return (await toyVisualBounds(it,box)).bottom}
+
 function ordered(){
   return items.map((_,i)=>i).sort((a,b)=>layout(items[a]).x-layout(items[b]).x||items[a].y-items[b].y)
 }
@@ -756,13 +803,50 @@ function toyFont(it){
  const q=game.look.window,p=layout(it);
  return Math.min((items.length===5?4.7:5.7)*it.scale/100,p.w*q.w*.0055,p.h*q.h*.0043)
 }
+// Separate, non-interactive contact shadows stay horizontal even for tilted toys.
+function paintToyShadow(el,i,p){
+  const shadow=$('toyShadows').querySelector('[data-shadow="'+i+'"]');
+  if(!shadow)return;
+  const settings=game.toyShadow;
+  if(!settings.enabled||!settings.strength){shadow.hidden=true;return}
+  const it=items[i],box=$('toys').getBoundingClientRect();
+  if(!box.width||!box.height){shadow.hidden=true;return}
+  const ratio=box.width/box.height;
+  // Measure at 100%, then reuse the visible-pixel geometry during dragging and resizing.
+  const key=[it.angle,items.length,ratio.toFixed(3),windowRatio().toFixed(3)].join(':');
+  if(shadow.measureKey!==key){
+    shadow.measureKey=key;shadow.measure=null;shadow.hidden=true;
+    // Read the same image already used by the game instead of decoding a second URL.
+    shadow.pending=toyVisualBounds({...it,scale:100},box,el.querySelector('img')).then(m=>{
+      if(!el.isConnected||!shadow.isConnected||shadow.measureKey!==key)return;
+      shadow.measure=m;paintToyShadow(el,i,layout(items[i]));
+    }).catch(err=>{
+      if(shadow.measureKey===key)shadow.dataset.measureError=err.message;
+    });
+  }
+  const m=shadow.measure;
+  if(!m)return;
+  const k=it.scale/100,width=(m.right-m.left)*k*settings.size/100;
+  const height=width*ratio*.18;
+  // The center lies on the actual visible bottom, not the transparent PNG box.
+  const x=p.x+(m.left+m.right)/2*k,y=p.y+m.bottom*k;
+  const core=Math.round((100-settings.softness)*.72);
+  shadow.style.cssText=`left:${x}%;top:${y}%;width:${width}%;height:${height}%;opacity:${settings.strength/100};background:radial-gradient(ellipse at center,#203d53 ${core}%,#203d5366 66%,#203d5300 100%)`;
+  shadow.hidden=false
+}
+new ResizeObserver(()=>{
+  if(!game?.toyShadow?.enabled)return;
+  for(const el of $('toys').children){const i=+el.dataset.toy;paintToyShadow(el,i,layout(items[i]))}
+}).observe($('toys'));
 function paint(el,i){
   const it=items[i],p=layout(it);
   el.style.cssText=`left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;font-size:${toyFont(it)}cqw;--angle:${it.angle}deg`;
-  el.classList.toggle('chosen',!play&&!busy&&active===i)
+  el.classList.toggle('chosen',!play&&!busy&&active===i);
+  paintToyShadow(el,i,p)
 }
 function drawToys(){
   drag=null;
+  $('toyShadows').innerHTML=items.map((_,i)=>found.has(i)?'':`<div class="toy-contact-shadow" data-shadow="${i}" hidden></div>`).join('');
   $('toys').innerHTML=items.map((it,i)=>found.has(i)?'':`<div class="toy" data-toy="${i}" title="${esc(it.name)}">${pic(it)}</div>`).join('');
 
   syncTools()
@@ -1237,6 +1321,7 @@ async function prepareField(){
   }
  }
  await Promise.all([...images.values()].map(img=>img.decode()));
+ await Promise.all([...$('toyShadows').children].map(el=>el.pending));
 }
 
 const imageKeys=new Set(),assets=[];

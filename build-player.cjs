@@ -22,6 +22,7 @@ const runtime=[
  .replace('restoreFonts();','').replace('editText(currentText)','renderText()')
  .replace('if(!play&&selected!==idx){selected=idx;editor()}','')
  .replace("if(focused){fields(focused);if(groupOf(focused)==='basket')drawBag()}",""),
+ section('async function toyVisualBounds(', 'async function arrangeToys()'),
  section('function ordered()', "  $('pick').innerHTML"),
  '  syncTools()\n}\nfunction syncTools(){for(const el of $(\'toys\').children)paint(el,+el.dataset.toy)}',
  section("let focused=''","function guide()").replace('guide();renderText();keyAlign.sync()','renderText()'),
@@ -45,7 +46,9 @@ const runtime=[
  section('function placeAgain()', 'function previewEnding()').replace('buttons();syncEnding()','buttons()'),
  section('function textValue(id)','const textProp=').replace("$('typePanel').open&&!play&&!busy",'false'),
  'new ResizeObserver(()=>renderText()).observe(stageEl);',
- section('function playerError(', 'async function loadPlayer()',read('games.js')),
+ section('function playerError(', 'async function loadPlayer()',read('games.js'))
+ .replace('await Promise.all([...images.values()].map(img=>img.decode()));',
+ 'await Promise.all([...images.values()].map(img=>img.decode()));\n await Promise.all([...$(\'toyShadows\').children].map(el=>el.pending));'),
  read('stream.js')
 ].join('\n');
 new Function(runtime);

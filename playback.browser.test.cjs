@@ -51,6 +51,47 @@ test('arrange the real editor, start 12 rounds with Supabase blocked, finish nav
   ]}));
   game=validate({...game,title:'Тест двенадцати раундов',sound:false,shuffle:false,rounds});
   selected=0;beginEditHistory(currentId);editor();start(0);
+  // Old games remain unchanged; enable and customize contact shadows using the actual controls.
+  if(game.toyShadow.enabled)throw Error('Legacy game unexpectedly enabled shadows');
+  const originalGeometry=JSON.stringify(game.rounds[0].items);
+  $('toyShadowEnabled').click();
+  const strength=$('toyShadowFields').querySelector('[data-field="strength"]');
+  strength.value=41;strength.dispatchEvent(new Event('input',{bubbles:true}));
+  const size=$('toyShadowFields').querySelector('[data-field="size"]');
+  size.value=112;size.dispatchEvent(new Event('input',{bubbles:true}));
+  const soft=$('toyShadowFields').querySelector('[data-field="softness"]');
+  soft.value=78;soft.dispatchEvent(new Event('input',{bubbles:true}));
+  async function checkShadows(){
+   const until=Date.now()+5000;
+   while([...$('toyShadows').children].some(el=>el.hidden)&&Date.now()<until)
+    await new Promise(resolve=>setTimeout(resolve,30));
+   const shadows=[...$('toyShadows').children];
+   if(shadows.length!==items.length||shadows.some(el=>el.hidden))throw Error('Missing contact shadows');
+   const box=$('toys').getBoundingClientRect();
+   const bounds=await Promise.all(items.map(it=>toyVisualBounds(it,box)));
+   shadows.forEach((s,i)=>{
+    const p=layout(items[i]),m=bounds[i];
+    if(Math.abs(parseFloat(s.style.top)-(p.y+m.bottom))>.1)throw Error('Shadow is not at the opaque bottom');
+    if(Math.abs(parseFloat(s.style.width)-(m.right-m.left)*1.12)>.1)throw Error('Shadow size does not match visible width');
+    if(s.style.opacity!=='0.41'||getComputedStyle(s).pointerEvents!=='none')throw Error('Wrong shadow opacity or pointer events');
+   })
+  }
+  await checkShadows();
+  if(JSON.stringify(game.rounds[0].items)!==originalGeometry)throw Error('Shadows changed toy geometry');
+  $('toyShadowEnabled').click();
+  if([...$('toyShadows').children].some(el=>!el.hidden))throw Error('Shadow toggle failed');
+  $('undoEdit').click();
+  if(!game.toyShadow.enabled||!$('toyShadowEnabled').checked)throw Error('Shadow undo failed');
+  await checkShadows();
+  $('redoEdit').click();
+  if(game.toyShadow.enabled||!Array.from($('toyShadows').children).every(el=>el.hidden))throw Error('Shadow redo failed');
+  $('toyShadowEnabled').click();
+  await checkShadows();
+  // Captured toys leave no stray shadow.
+  found.add(0);drawToys();
+  if($('toyShadows').querySelector('[data-shadow="0"]'))throw Error('Captured toy left a shadow');
+  start(0);
+  await checkShadows();
   const originalSizes=items.map(it=>it.scale);
   const initial=JSON.stringify(game.rounds[0].items);
   await arrangeToys();
@@ -129,6 +170,7 @@ test('arrange the real editor, start 12 rounds with Supabase blocked, finish nav
  const frame=player.frames().find(f=>f.url().includes('play.html'));
  assert(frame);
  assert.equal(await frame.evaluate(()=>game.rounds.length),12);
+ assert.deepEqual(await frame.evaluate(()=>game.toyShadow),{enabled:true,strength:41,size:112,softness:78});
  assert.equal(await frame.evaluate(()=>game.rounds.every(r=>r.items.every(i=>i.img.startsWith('blob:')))),true);
  assert(requests.some(url=>url.endsWith(bundle.tail+'.bin')));
  const count=requests.length;
@@ -138,9 +180,15 @@ test('arrange the real editor, start 12 rounds with Supabase blocked, finish nav
    if(i)await nextRound(token);
    const images=Array.from(document.querySelectorAll('#toys img'));
    await Promise.all(images.map(im=>im.decode()));
-   return {idx,images:images.length,visible:images.every(im=>im.naturalWidth>0),message:$('loadStatus').hidden}
+   const deadline=Date.now()+5000;
+   while([...$('toyShadows').children].some(el=>el.hidden)&&Date.now()<deadline)
+    await new Promise(resolve=>setTimeout(resolve,30));
+   const shadows=[...$('toyShadows').children];
+   if(shadows.length!==images.length||shadows.some(el=>el.hidden||el.style.opacity!=='0.41'))
+    throw Error('Published shadows missing: '+JSON.stringify({settings:game.toyShadow,box:$('toys').getBoundingClientRect().toJSON(),toys:[...$('toys').children].map(el=>({id:el.dataset.toy,style:el.style.cssText})),shadows:shadows.map(el=>({id:el.dataset.shadow,hidden:el.hidden,key:el.measureKey,measure:el.measure,error:el.dataset.measureError,style:el.style.cssText}))}));
+   return {idx,images:images.length,visible:images.every(im=>im.naturalWidth>0),message:$('loadStatus').hidden,shadows:shadows.length===images.length&&shadows.every(el=>!el.hidden&&el.style.opacity==='0.41')}
   },i);
-  assert.deepEqual(result,{idx:i,images:4,visible:true,message:true});
+  assert.deepEqual(result,{idx:i,images:4,visible:true,message:true,shadows:true});
  }
  assert.equal(requests.filter(u=>/^https?:/.test(u)).length,requests.slice(0,count).filter(u=>/^https?:/.test(u)).length);
  assert.deepEqual(errors,[]);
