@@ -183,7 +183,7 @@ const cloud=(()=>{
    }
   });
   if(row.id===currentId&&!timer&&!dirty){
-   game=validate(data);selected=Math.min(selected,game.rounds.length-1);editor();start(selected)
+   game=validate(data);selected=Math.min(selected,game.rounds.length-1);beginEditHistory(currentId);editor();start(selected)
   }
  }
  async function sync(){

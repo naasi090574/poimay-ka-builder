@@ -417,7 +417,7 @@ html.viewer,.viewer body,.viewer #stageShell{background:transparent;overflow:hid
 <button class="small" id="resetRig">Стандартный захват</button>
 </details>
 <div id="editor"></div></aside><section class="previewwrap"><div class="previewbar"><h2 id="previewtitle">Предпросмотр игры</h2><div class="row">
-<button id="full" class="small">⛶ На весь экран</button></div></div><div id="stageShell"><div class="stage" id="stage"><div class="carried" id="carried"></div><div class="controls" id="keyLayer"><button id="sound"><span id="soundIcon"></span></button><button id="restart">↻</button><button id="home">⌂</button></div><div id="typeLayer"></div><div id="guide"><span id="guideName"></span></div><div class="overlay hide" id="welcome"><div class="finish"><h3 id="startTitle"></h3><button class="primary" id="begin">Начать</button></div></div><div class="gameinfo"><div class="task" id="task"></div><div class="progress" id="progress"></div></div><div class="bag" id="basket"><output id="total" hidden></output><div class="bagtitle" id="bagtitle">Мои игрушки</div><div class="bagbody" id="bag"></div></div><div class="machine" id="machine"><div class="marquee" id="marquee">✦ ПОЙМАЙ ИГРУШКУ ✦</div><div class="window" id="window"><div class="rail" id="rail"></div><div id="decor" aria-hidden="true"></div><div class="dropzone" id="drop"><i></i></div><div id="toys"></div><div class="claw" id="claw">
+<button id="undoEdit" class="small" title="Отменить последнее изменение (Ctrl+Z)" aria-keyshortcuts="Control+Z" disabled>↶ Отменить</button><button id="redoEdit" class="small" title="Повторить изменение (Ctrl+Y)" aria-keyshortcuts="Control+Y" disabled>↷ Повторить</button><button id="full" class="small">⛶ На весь экран</button></div></div><div id="stageShell"><div class="stage" id="stage"><div class="carried" id="carried"></div><div class="controls" id="keyLayer"><button id="sound"><span id="soundIcon"></span></button><button id="restart">↻</button><button id="home">⌂</button></div><div id="typeLayer"></div><div id="guide"><span id="guideName"></span></div><div class="overlay hide" id="welcome"><div class="finish"><h3 id="startTitle"></h3><button class="primary" id="begin">Начать</button></div></div><div class="gameinfo"><div class="task" id="task"></div><div class="progress" id="progress"></div></div><div class="bag" id="basket"><output id="total" hidden></output><div class="bagtitle" id="bagtitle">Мои игрушки</div><div class="bagbody" id="bag"></div></div><div class="machine" id="machine"><div class="marquee" id="marquee">✦ ПОЙМАЙ ИГРУШКУ ✦</div><div class="window" id="window"><div class="rail" id="rail"></div><div id="decor" aria-hidden="true"></div><div class="dropzone" id="drop"><i></i></div><div id="toys"></div><div class="claw" id="claw">
 <div class="wire" id="cord"></div>
 <div id="mount"></div>
 <div id="pincer">
@@ -635,8 +635,84 @@ function draftDB(){
 function saved(){status('Черновик сохранён · '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}))}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer)save()});
 window.addEventListener('pagehide',()=>{if(timer)save()});
+// Session-local undo/redo for each draft. Snapshots share unchanged objects and
+// immutable image/font strings, so moving a slider does not duplicate pictures.
+const editHistories=new Map(),historyLimit=40;
+let editHistory=null,historyPointer=null,historySequence=0;
+function historyCopy(value,previous){
+ if(value===previous||value===null||typeof value!=='object')return value;
+ const array=Array.isArray(value),compatible=previous!==null&&typeof previous==='object'&&Array.isArray(previous)===array;
+ const keys=Object.keys(value),next=array?[]:{};
+ let same=compatible&&keys.length===Object.keys(previous).length;
+ for(const key of keys){
+  const v=historyCopy(value[key],compatible?previous[key]:undefined);
+  next[key]=v;
+  if(!compatible||!Object.hasOwn(previous,key)||v!==previous[key])same=false
+ }
+ return same?previous:next
+}
+function updateHistoryButtons(){
+ const disabled=viewing||play||busy||!editHistory;
+ for(const [id,key] of [['undoEdit','past'],['redoEdit','future']]){
+  const el=$(id);if(el)el.disabled=disabled||!editHistory[key].length
+ }
+}
+function beginEditHistory(id){
+ if(viewing||!id){editHistory=null;updateHistoryButtons();return}
+ const old=editHistories.get(id),data=historyCopy(game,old?.present.data);
+ editHistory=old&&data===old.present.data?old:{past:[],future:[],present:{data,round:selected},group:null,when:0};
+ editHistory.present.round=selected;editHistory.group=null;
+ editHistories.delete(id);editHistories.set(id,editHistory);
+ while(editHistories.size>6)editHistories.delete(editHistories.keys().next().value);
+ updateHistoryButtons()
+}
+function historyRound(){
+ if(editHistory)editHistory.present.round=selected
+}
+function rememberEdit(){
+ if(viewing||!editHistory)return;
+ const h=editHistory,data=historyCopy(game,h.present.data);
+ if(data===h.present.data)return;
+ const focused=document.activeElement;
+ const input=focused?.matches('input:not([type=button]):not([type=checkbox]):not([type=file]):not([type=radio]),textarea')?focused:null;
+ const group=historyPointer??input,now=Date.now();
+ if(!group||group!==h.group||now-h.when>900||h.future.length){
+  h.past.push(h.present);
+  if(h.past.length>historyLimit)h.past.shift()
+ }
+ h.future.length=0;h.present={data,round:selected};h.group=group;h.when=now;
+ updateHistoryButtons()
+}
+function restoreEdit(redo=false){
+ if(viewing||play||busy||!editHistory)return;
+ rememberEdit();
+ const h=editHistory,from=redo?h.future:h.past,to=redo?h.past:h.future;
+ if(!from.length)return;
+ to.push(h.present);if(to.length>historyLimit)to.shift();
+ h.present=from.pop();h.group=null;historyPointer=null;
+ game=structuredClone(h.present.data);
+ selected=clamp(h.present.round,0,game.rounds.length-1);
+ editor();start(selected);
+ // The rebuilt preview resets active drags and refreshes the visible controls.
+ if(focused)fields(focused);
+ clearTimeout(timer);timer=setTimeout(save,400);
+ updateHistoryButtons();
+ status(redo?'Изменение повторено':'Изменение отменено')
+}
+document.addEventListener('pointerdown',()=>{historyPointer=++historySequence},true);
+for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,()=>{historyPointer=null},true);
+$('undoEdit').onclick=()=>restoreEdit(false);
+$('redoEdit').onclick=()=>restoreEdit(true);
+document.addEventListener('keydown',e=>{
+ if(viewing||play||busy||!(e.ctrlKey||e.metaKey)||e.altKey||document.querySelector('dialog[open]'))return;
+ // Preserve native undo in text fields; the buttons always undo whole edits.
+ if(document.activeElement?.matches('input:not([type=range]):not([type=checkbox]),textarea,[contenteditable=true]'))return;
+ const key=e.key.toLowerCase();
+ if(key==='z'||key==='y'){e.preventDefault();e.stopPropagation();restoreEdit(key==='y'||e.shiftKey)}
+},true);
 function changed(){
  if(viewing)return;
+ rememberEdit();
  clearTimeout(timer);timer=setTimeout(save,400)
 }
 function pic(it){return it.img?`<img alt="${esc(it.name)}" src="${esc(it.img)}">`:esc(it.emoji||'🎁')}function field(label,key,type='text'){return `<label class="field">${label}<input type="${type}" data-g="${key}" value="${esc(game[key])}"></label>`}function option(v,t,cur){return `<option value="${v}" ${v===cur?'selected':''}>${t}</option>`}
@@ -648,10 +724,10 @@ function editor(){
  expanded.forEach((open,i)=>{root.children[i].open=open});
  settingsPane.scrollTop=top
 }
-function renderEditor(){let r=game.rounds[selected];$('editor').innerHTML=`<details open><summary>Оформление</summary>${field('Название автомата','title')}${field('Название мешочка','bag')}${field('Цвет автомата','color','color')}<div class="row"><label class="filelabel">Загрузить фон<input type="file" accept="image/*" id="bgfile"></label><button class="small" id="clearbg">Убрать фон</button></div><label class="field">Общая скорость захвата <input type="range" min="0.5" max="2" step="0.25" data-g="speed" value="${game.speed}"></label><label class="field"><input type="checkbox" data-g="shuffle" ${game.shuffle?'checked':''}> Перемешивать только по горизонтали (если помещаются)</label></details><details open><summary>Раунды (${game.rounds.length})</summary><div class="roundlist">${game.rounds.map((_,i)=>`<button data-round="${i}" class="${selected===i?'active':''}">${i+1}</button>`).join('')}</div><div class="row"><button class="small" id="addround">+ Раунд</button><button class="small" id="dupround">Дублировать</button><button class="small danger" id="delround" ${game.rounds.length===1?'disabled':''}>Удалить</button></div><label class="field">Задание<input data-r="task" value="${esc(r.task)}" maxlength="300"></label><label class="field">Схема позиции звука<select data-r="pos">${option('none','Без схемы',r.pos)}${option('start','Начало',r.pos)}${option('middle','Середина',r.pos)}${option('end','Конец',r.pos)}</select></label><label class="field">Буква для схемы<input data-r="letter" maxlength="3" value="${esc(r.letter)}"></label></details><details open><summary>Игрушки в раунде (${r.items.length})</summary><div class="muted">Отметь все правильные ответы. Можно загрузить PNG с прозрачным фоном.</div><button type="button" class="small" id="alignToyBottom" title="По нижнему краю выбранной игрушки">Выровнять игрушки по нижнему краю</button><button type="button" class="small primary" id="arrangeToys" title="Подобрать размеры по видимым границам и расставить на общей линии">Аккуратно расставить игрушки</button>${r.items.map((it,i)=>`<div class="item"><div class="thumb">${pic(it)}</div><div><input type="text" data-i="${i}" data-key="name" value="${esc(it.name)}" placeholder="Название"><div class="row"><label><input type="checkbox" data-i="${i}" data-key="ok" ${it.ok?'checked':''}> Верный ответ</label></div><div class="row"><label class="filelabel">Картинка<input type="file" accept="image/*" data-upload="${i}"></label><button class="small" data-removeimg="${i}">↺</button><button class="small danger" data-delete="${i}" ${r.items.length<=2?'disabled':''}>×</button></div><input type="text" data-i="${i}" data-key="emoji" value="${esc(it.emoji)}" placeholder="Эмодзи" maxlength="12" style="margin-top:5px"></div></div>`).join('')}<button id="additem" class="small" ${r.items.length>=5?'disabled':''}>+ Игрушка</button><p class="muted">В каждом раунде от 2 до 5 игрушек. Если отмечено несколько правильных ответов, нужно поймать их все.</p></details>`;
+function renderEditor(){let r=game.rounds[selected];$('editor').innerHTML=`<details open><summary>Оформление</summary>${field('Название автомата','title')}${field('Название мешочка','bag')}${field('Цвет автомата','color','color')}<div class="row"><label class="filelabel">Загрузить фон<input type="file" accept="image/*" id="bgfile"></label><button class="small" id="clearbg">Убрать фон</button></div><label class="field">Общая скорость захвата <input type="range" min="0.5" max="2" step="0.25" data-g="speed" value="${game.speed}"></label><label class="field"><input type="checkbox" data-g="shuffle" ${game.shuffle?'checked':''}> Перемешивать только по горизонтали (если помещаются)</label></details><details open><summary>Раунды (${game.rounds.length})</summary><div class="roundlist">${game.rounds.map((_,i)=>`<button data-round="${i}" class="${selected===i?'active':''}">${i+1}</button>`).join('')}</div><div class="row"><button class="small" id="addround">+ Раунд</button><button class="small" id="dupround">Дублировать</button><button class="small danger" id="delround" ${game.rounds.length===1?'disabled':''}>Удалить</button></div><label class="field">Задание<input data-r="task" value="${esc(r.task)}" maxlength="300"></label><label class="field">Схема позиции звука<select data-r="pos">${option('none','Без схемы',r.pos)}${option('start','Начало',r.pos)}${option('middle','Середина',r.pos)}${option('end','Конец',r.pos)}</select></label><label class="field">Буква для схемы<input data-r="letter" maxlength="3" value="${esc(r.letter)}"></label></details><details open><summary>Игрушки в раунде (${r.items.length})</summary><div class="muted">Отметь все правильные ответы. Можно загрузить PNG с прозрачным фоном.</div><button type="button" class="small" id="alignToyBottom" title="По нижнему краю выбранной игрушки">Выровнять игрушки по нижнему краю</button><button type="button" class="small primary" id="arrangeToys" title="Расставить на общей линии, сохраняя или увеличивая текущие размеры">Расставить без уменьшения</button>${r.items.map((it,i)=>`<div class="item"><div class="thumb">${pic(it)}</div><div><input type="text" data-i="${i}" data-key="name" value="${esc(it.name)}" placeholder="Название"><div class="row"><label><input type="checkbox" data-i="${i}" data-key="ok" ${it.ok?'checked':''}> Верный ответ</label></div><div class="row"><label class="filelabel">Картинка<input type="file" accept="image/*" data-upload="${i}"></label><button class="small" data-removeimg="${i}">↺</button><button class="small danger" data-delete="${i}" ${r.items.length<=2?'disabled':''}>×</button></div><input type="text" data-i="${i}" data-key="emoji" value="${esc(it.emoji)}" placeholder="Эмодзи" maxlength="12" style="margin-top:5px"></div></div>`).join('')}<button id="additem" class="small" ${r.items.length>=5?'disabled':''}>+ Игрушка</button><p class="muted">В каждом раунде от 2 до 5 игрушек. Если отмечено несколько правильных ответов, нужно поймать их все.</p></details>`;
 $('alignToyBottom').onclick=alignToyBottoms;
 $('arrangeToys').onclick=arrangeToys;
-$('editor').querySelectorAll('[data-g],[data-r],[data-key]').forEach(el=>{el.addEventListener('input',()=>{let val=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;if(el.dataset.g)game[el.dataset.g]=val;else if(el.dataset.r)r[el.dataset.r]=val;else r.items[+el.dataset.i][el.dataset.key]=val;changed();start(selected);if(el.dataset.key==='emoji')el.closest('.item').querySelector('.thumb').innerHTML=pic(r.items[+el.dataset.i])})});$('editor').querySelectorAll('[data-round]').forEach(el=>el.onclick=()=>{selected=+el.dataset.round;editor();start(selected)});$('addround').onclick=()=>{if(game.rounds.length>=100)return;game.rounds.push({task:'Найди нужную игрушку',pos:'none',letter:'',items:[{name:'Игрушка 1',emoji:'🎁',img:'',ok:true},{name:'Игрушка 2',emoji:'🧸',img:'',ok:false},{name:'Игрушка 3',emoji:'🚗',img:'',ok:false}]});selected=game.rounds.length-1;refresh()};$('dupround').onclick=()=>{if(game.rounds.length>=100)return;game.rounds.splice(selected+1,0,clone(r));selected++;refresh()};$('delround').onclick=()=>{if(game.rounds.length>1&&confirm('Удалить этот раунд?')){game.rounds.splice(selected,1);selected=Math.min(selected,game.rounds.length-1);refresh()}};$('additem').onclick=()=>{if(r.items.length<5){r.items.push({name:'Новая игрушка',emoji:'🎁',img:'',ok:false});refresh()}};$('editor').querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>{if(r.items.length>2){r.items.splice(+el.dataset.delete,1);refresh()}});$('editor').querySelectorAll('[data-removeimg]').forEach(el=>el.onclick=()=>{r.items[+el.dataset.removeimg].img='';refreshToy(+el.dataset.removeimg)});$('editor').querySelectorAll('[data-upload]').forEach(el=>el.onchange=async()=>{let item=r.items[+el.dataset.upload];try{if(el.files[0]){item.img=await readImage(el.files[0],550);if(game.rounds[selected]===r&&r.items.includes(item))refreshToy(r.items.indexOf(item));else changed()}}catch(e){status('Не удалось открыть картинку: '+e.message)}});$('bgfile').onchange=async e=>{try{if(e.target.files[0]){game.bg=await readImage(e.target.files[0],1600);refresh()}}catch(err){status('Не удалось открыть фон')}};$('clearbg').onclick=()=>{game.bg='';refresh()}}
+$('editor').querySelectorAll('[data-g],[data-r],[data-key]').forEach(el=>{el.addEventListener('input',()=>{let val=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;if(el.dataset.g)game[el.dataset.g]=val;else if(el.dataset.r)r[el.dataset.r]=val;else r.items[+el.dataset.i][el.dataset.key]=val;changed();start(selected);if(el.dataset.key==='emoji')el.closest('.item').querySelector('.thumb').innerHTML=pic(r.items[+el.dataset.i])})});$('editor').querySelectorAll('[data-round]').forEach(el=>el.onclick=()=>{selected=+el.dataset.round;historyRound();editor();start(selected)});$('addround').onclick=()=>{if(game.rounds.length>=100)return;game.rounds.push({task:'Найди нужную игрушку',pos:'none',letter:'',items:[{name:'Игрушка 1',emoji:'🎁',img:'',ok:true},{name:'Игрушка 2',emoji:'🧸',img:'',ok:false},{name:'Игрушка 3',emoji:'🚗',img:'',ok:false}]});selected=game.rounds.length-1;refresh()};$('dupround').onclick=()=>{if(game.rounds.length>=100)return;game.rounds.splice(selected+1,0,clone(r));selected++;refresh()};$('delround').onclick=()=>{if(game.rounds.length>1&&confirm('Удалить этот раунд?')){game.rounds.splice(selected,1);selected=Math.min(selected,game.rounds.length-1);refresh()}};$('additem').onclick=()=>{if(r.items.length<5){r.items.push({name:'Новая игрушка',emoji:'🎁',img:'',ok:false});refresh()}};$('editor').querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>{if(r.items.length>2){r.items.splice(+el.dataset.delete,1);refresh()}});$('editor').querySelectorAll('[data-removeimg]').forEach(el=>el.onclick=()=>{r.items[+el.dataset.removeimg].img='';refreshToy(+el.dataset.removeimg)});$('editor').querySelectorAll('[data-upload]').forEach(el=>el.onchange=async()=>{let item=r.items[+el.dataset.upload];try{if(el.files[0]){item.img=await readImage(el.files[0],550);if(game.rounds[selected]===r&&r.items.includes(item))refreshToy(r.items.indexOf(item));else changed()}}catch(e){status('Не удалось открыть картинку: '+e.message)}});$('bgfile').onchange=async e=>{try{if(e.target.files[0]){game.bg=await readImage(e.target.files[0],1600);refresh()}}catch(err){status('Не удалось открыть фон')}};$('clearbg').onclick=()=>{game.bg='';refresh()}}
 function refreshToy(i){refresh();freeX=null;active=slot=i;position();buttons()}
 function refresh(){changed();editor();start(selected)}function readImage(file,max){return new Promise((resolve,reject)=>{let url=URL.createObjectURL(file),im=new Image();im.onload=()=>{try{let s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));c.getContext('2d').drawImage(im,0,0,c.width,c.height);resolve(c.toDataURL('image/webp',.88))}catch(e){reject(e)}finally{URL.revokeObjectURL(url)}};im.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Неподдерживаемый формат'))};im.src=url})}
 function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}function start(n=0){
@@ -755,32 +831,52 @@ async function arrangeToys(){
   if(!box.width||!box.height)throw Error('Игровое поле не видно');
   const measures=await Promise.all(list.map(it=>toyVisualBounds({...it,scale:100},box)));
   if(items!==list||play||busy||!button.isConnected||list.some((it,i)=>[it.img,it.emoji,it.x,it.y,it.scale,it.angle].some((v,j)=>v!==before[i][j])))return;
-  const ratio=box.width/box.height,cell=80/list.length,wr=windowRatio();
+  const ratio=box.width/box.height,cell=80/list.length;
   const candidates=list.map((it,i)=>{
-   const m=measures[i],p=layout({...it,scale:100}),rad=it.angle*Math.PI/180;
-   const width=p.w*Math.abs(Math.cos(rad))+p.h*Math.abs(Math.sin(rad))/wr;
-   const maxScale=Math.max(40,Math.min(180,(cell-1.6)/width*100));
-   const visible=Math.max((m.right-m.left)*ratio,m.bottom-m.top);
-   return {m,maxScale,visible}
+   const m=measures[i],width=m.right-m.left,height=m.bottom-m.top;
+   const visible=Math.max(width*ratio,height);
+   // Automatic arrangement must never reduce a size the teacher already set.
+   const maxScale=Math.max(it.scale,Math.min(180,(cell-1.6)/width*100,54/height*100));
+   return {m,maxScale,visible,width,old:it.scale}
   });
-  const reachable=candidates.map(c=>c.visible*c.maxScale/100).sort((a,b)=>a-b);
-  const target=Math.min(25,cell*ratio*.82,reachable[Math.floor(reachable.length/2)]);
-  const next=candidates.map((c,i)=>{
-   const scale=clamp(Math.round(target/c.visible*100),40,c.maxScale),k=scale/100;
-   const x=7+cell*(i+.5)-(c.m.left+c.m.right)/2*k;
-   return {...list[i],scale,x,y:76.5,offset:c.m.bottom*k}
-  });
-  const min=Math.max(...next.map(it=>layout({...it,y:0}).y+it.offset));
-  const max=Math.min(...next.map(it=>layout({...it,y:100}).y+it.offset));
-  if(min>max)throw Error('Нет общей линии. Уменьшите крупные игрушки.');
-  const bottom=clamp(92,min,max);
-  next.forEach((it,i)=>{
-   const p=layout({...it,y:bottom-it.offset});
-   const patch={x:p.x,y:p.y,scale:it.scale};
+  const target=Math.max(33,...candidates.map(c=>c.visible*c.old/100));
+  const preferred=candidates.map(c=>Math.max(c.old,Math.min(c.maxScale,Math.round(target/c.visible*100))));
+  function placement(scales){
+   const widths=candidates.map((c,i)=>c.width*scales[i]/100);
+   const free=80-widths.reduce((sum,w)=>sum+w,0),gap=free/(list.length+1);
+   if(gap<1)return null;
+   let left=7+gap;
+   const next=candidates.map((c,i)=>{
+    const scale=scales[i],k=scale/100,x=left-c.m.left*k;
+    left+=widths[i]+gap;
+    return {...list[i],scale,x,y:76.5,offset:c.m.bottom*k}
+   });
+   const min=Math.max(...next.map(it=>layout({...it,y:0}).y+it.offset));
+   const max=Math.min(...next.map(it=>layout({...it,y:100}).y+it.offset));
+   if(min>max)return null;
+   const bottom=clamp(92,min,max);
+   let right=6;
+   const patches=[];
+   for(let i=0;i<next.length;i++){
+    const it=next[i],p=layout({...it,y:bottom-it.offset}),m=candidates[i].m,k=it.scale/100;
+    const l=p.x+m.left*k,r=p.x+m.right*k;
+    if(l<right+.5||r>88)return null;
+    right=r;patches.push({x:p.x,y:p.y,scale:it.scale})
+   }
+   return patches
+  }
+  // Retreat only from proposed enlargement, never from original sizes.
+  let patches=null;
+  for(const amount of [1,.8,.6,.4,.2,0]){
+   patches=placement(candidates.map((c,i)=>c.old+(preferred[i]-c.old)*amount));
+   if(patches)break
+  }
+  if(!patches){status('Для этих размеров недостаточно места. Расстановка не изменена.');return}
+  patches.forEach((patch,i)=>{
    Object.assign(list[i].original,patch);Object.assign(list[i],patch)
   });
   start(selected);changed();
-  status('Игрушки выровнены. Размер и положение можно изменить вручную.')
+  status('Игрушки выровнены без уменьшения. Можно отменить изменение или поправить вручную.')
  }catch(err){
   if(items===list)status('Не удалось расставить игрушки: '+err.message)
  }finally{button.disabled=false}
@@ -1451,6 +1547,7 @@ function buttons(){
   for(const field of $('parts').querySelectorAll('fieldset'))field.disabled=busy||play;
   if($('alignToyBottom'))$('alignToyBottom').disabled=busy||play;
   if($('arrangeToys'))$('arrangeToys').disabled=busy||play;
+  updateHistoryButtons();
   syncTools();artMode();guide();renderText();
   $('left').disabled=busy||!step(-1);
   $('right').disabled=busy||!step(1);
@@ -2082,7 +2179,7 @@ new ResizeObserver(()=>renderText()).observe(stageEl);
 
 </script>
 <script src="button-alignment.js?v=1"></script>
-<script src="cloud.js?v=5"></script>
-<script src="games.js?v=9"></script>
+<script src="cloud.js?v=6"></script>
+<script src="games.js?v=10"></script>
 <script>initialize();
 </script></body></html>

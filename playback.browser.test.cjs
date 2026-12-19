@@ -50,8 +50,35 @@ test('arrange the real editor, start 12 rounds with Supabase blocked, finish nav
    {name:'Лотос',img:graphic(i*4+3,210,180,4),ok:false,scale:110,x:75,y:70}
   ]}));
   game=validate({...game,title:'Тест двенадцати раундов',sound:false,shuffle:false,rounds});
-  selected=0;editor();start(0);
+  selected=0;beginEditHistory(currentId);editor();start(0);
+  const originalSizes=items.map(it=>it.scale);
+  const initial=JSON.stringify(game.rounds[0].items);
   await arrangeToys();
+  if(items.some((it,i)=>it.scale<originalSizes[i]))throw Error('Arrangement shrunk a toy');
+  const arranged=JSON.stringify(game.rounds[0].items);
+  if(arranged===initial)throw Error('Arrangement did not improve the test layout');
+  await save();
+  if($('undoEdit').disabled)throw Error('Undo not available after saving');
+  $('undoEdit').click();
+  if(JSON.stringify(game.rounds[0].items)!==initial)throw Error('Undo did not restore original toy positions and sizes');
+  if($('redoEdit').disabled)throw Error('Redo not available');
+  $('redoEdit').click();
+  if(JSON.stringify(game.rounds[0].items)!==arranged)throw Error('Redo did not restore arrangement');
+  // A second independent action must be a separate undo step.
+  const title=game.title;
+  game.title='Проверка отмены текста';changed();
+  $('undoEdit').click();
+  if(game.title!==title||JSON.stringify(game.rounds[0].items)!==arranged)throw Error('Undo text changed the arrangement');
+  $('redoEdit').click();
+  if(game.title!=='Проверка отмены текста')throw Error('Redo text failed');
+  $('undoEdit').click();
+  // New edits clear the redo branch.
+  const source=game.rounds[0].items[0].img;
+  game.rounds[0].items[0].img=graphic(70,180,160,0);changed();
+  if(!$('redoEdit').disabled)throw Error('Redo was not cleared after a new edit');
+  $('undoEdit').click();
+  if(game.rounds[0].items[0].img!==source)throw Error('Undo did not restore toy artwork');
+  
   const box=$('toys').getBoundingClientRect();
   const measures=await Promise.all(items.map(it=>toyVisualBounds(it,box)));
   const bottoms=items.map((it,i)=>layout(it).y+measures[i].bottom);
@@ -65,7 +92,20 @@ test('arrange the real editor, start 12 rounds with Supabase blocked, finish nav
   game.shuffle=true;const original=items.map(it=>[it.y,it.scale,it.angle]);
   for(let i=0;i<20;i++){start(0);if(JSON.stringify(original)!==JSON.stringify(items.map(it=>[it.y,it.scale,it.angle])))throw Error('Shuffle changed vertical geometry')}
   play=false;game.shuffle=false;start(0);
-  return {game:pack(),bottoms,x,scale,before,after}
+  const complete=pack();
+  game=validate({...game,rounds:[{task:'Три игрушки',items:[
+   {name:'Лодка',img:graphic(1,230,130,0),ok:true,scale:119,x:15,y:78},
+   {name:'Мыло',img:graphic(2,220,140,8),ok:false,scale:119,x:42,y:78},
+   {name:'Стул',img:graphic(3,120,240,-10),ok:false,scale:130,x:72,y:74}
+  ]}]});
+  selected=0;beginEditHistory(currentId);editor();start(0);
+  const original3=items.map(it=>it.scale);
+  await arrangeToys();
+  if(items.some((it,i)=>it.scale<original3[i]))throw Error('The three-toy layout shrunk an existing toy');
+  const dims=await Promise.all(items.map(it=>toyVisualBounds(it,$('toys').getBoundingClientRect())));
+  const bottom3=items.map((it,i)=>layout(it).y+dims[i].bottom);
+  if(Math.max(...bottom3)-Math.min(...bottom3)>.6)throw Error('Three-toy layout not aligned: '+bottom3);
+  return {game:complete,bottoms,x,scale,before,after}
  });
  assert(Math.max(...data.bottoms)-Math.min(...data.bottoms)<.6,JSON.stringify(data.bottoms));
  assert(data.x.every((v,i)=>!i||v>data.x[i-1]+10));
