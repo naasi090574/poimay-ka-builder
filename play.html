@@ -809,8 +809,11 @@ function paintToyShadow(el,i,p){
   if(!shadow)return;
   const settings=game.toyShadow;
   if(!settings.enabled||!settings.strength){shadow.hidden=true;return}
-  const it=items[i],box=$('toys').getBoundingClientRect();
-  if(!box.width||!box.height){shadow.hidden=true;return}
+  const it=items[i],rect=$('toys').getBoundingClientRect();
+  // Published frames can be hidden during preparation; percentage geometry still works.
+  const stageWidth=stageEl.getBoundingClientRect().width||1000;
+  const fallbackHeight=stageWidth*9/16*.87*game.look.machine.scale/100*game.look.window.h/100;
+  const box=rect.width&&rect.height?rect:{width:windowRatio()*fallbackHeight,height:fallbackHeight};
   const ratio=box.width/box.height;
   // Measure at 100%, then reuse the visible-pixel geometry during dragging and resizing.
   const key=[it.angle,items.length,ratio.toFixed(3),windowRatio().toFixed(3)].join(':');

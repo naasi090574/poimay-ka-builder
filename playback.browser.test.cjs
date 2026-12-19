@@ -184,7 +184,7 @@ test('arrange the real editor, start 12 rounds with Supabase blocked, finish nav
     await new Promise(resolve=>setTimeout(resolve,30));
    const shadows=[...$('toyShadows').children];
    if(shadows.length!==images.length||shadows.some(el=>el.hidden||el.style.opacity!=='0.41'))
-    throw Error('Published shadows missing: '+JSON.stringify(shadows.map(el=>({hidden:el.hidden,key:el.measureKey,measure:el.measure,error:el.dataset.measureError,style:el.style.cssText}))));
+    throw Error('Published shadows missing: '+JSON.stringify({settings:game.toyShadow,box:$('toys').getBoundingClientRect().toJSON(),toys:[...$('toys').children].map(el=>({id:el.dataset.toy,style:el.style.cssText})),shadows:shadows.map(el=>({id:el.dataset.shadow,hidden:el.hidden,key:el.measureKey,measure:el.measure,error:el.dataset.measureError,style:el.style.cssText}))}));
    return {idx,images:images.length,visible:images.every(im=>im.naturalWidth>0),message:$('loadStatus').hidden,shadows:shadows.length===images.length&&shadows.every(el=>!el.hidden&&el.style.opacity==='0.41')}
   },i);
   assert.deepEqual(result,{idx:i,images:4,visible:true,message:true,shadows:true});
