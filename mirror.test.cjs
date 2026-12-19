@@ -35,12 +35,54 @@ test('publish, update, unchanged, withdraw, database unavailable',async t=>{
  };
  const path='/published/'+id+'/start.bin';
  await main(dir+'/a');assert(fs.readFileSync(dir+'/a'+path).includes(title));
+ assert.equal(JSON.parse(fs.readFileSync(dir+'/a/published/'+id+'/ready.json')).version,rows[0].published_at);
  title='updated version';rows[0].published_at='2026-02-01T00:00:00Z';
  await main(dir+'/b');assert(fs.readFileSync(dir+'/b'+path).includes(title));
+ assert.equal(JSON.parse(fs.readFileSync(dir+'/b/published/'+id+'/ready.json')).version,rows[0].published_at);
  process.env.GITHUB_EVENT_NAME='schedule';
  await main(dir+'/c');assert(!fs.existsSync(dir+'/c'));
  rows=[];await main(dir+'/d');assert(!fs.existsSync(dir+'/d'+path));
  assert(fs.existsSync(dir+'/d/player.html'));
  global.fetch=async()=>new Response('',{status:503});
  await assert.rejects(main(dir+'/e'));assert(!fs.existsSync(dir+'/e'))
+});
+
+test('all twelve rounds are prepared before ready; Supabase offline and no later fetches', async()=>{
+ const vm=require('node:vm'),{webcrypto}=require('node:crypto');
+ const data={title:'Test',type:{fonts:{}},rounds:Array.from({length:12},(_,i)=>({items:[{img:{pkAsset:i}}]}))};
+ const assetStrings=data.rounds.map((_,i)=>'data:image/webp;base64,'+Buffer.from('toy '+i).toString('base64'));
+ const version='2026-01-01T00:00:00Z',bundle=pack(JSON.stringify({data:JSON.stringify(data),assets:assetStrings}),version);
+ let resolve,reject;
+ const ready=new Promise((res,rej)=>{resolve=res;reject=rej});
+ const calls=[];
+ const context=vm.createContext({
+  location:{search:'?game='+id,href:'http://localhost/play.html?game='+id,origin:'http://localhost'},
+  URL,URLSearchParams,Blob,TextDecoder,DataView,Uint8Array,AbortSignal,Response,crypto:webcrypto,
+  caches:{open:async()=>null},console,
+  Image:class{async decode(){}},
+  fetch:async url=>{
+   calls.push(String(url));
+   if(String(url).includes('supabase.co'))throw Error('offline');
+   if(String(url).endsWith('/start.bin'))return new Response(bundle.start);
+   if(String(url).endsWith('/'+bundle.tail+'.bin'))return new Response(bundle.rest);
+   throw Error('unexpected network request')
+  },
+  document:{documentElement:{classList:{add(){}}}},
+  parent:{postMessage:message=>message.type==='poimay-ready'&&resolve()},
+  game:null,idx:0,token:1,validate:x=>x,start(){},loadRound(){},prepareField:async()=>{},
+  installFont:async()=>{},playerError:(_,message)=>reject(Error(message)),$:()=>({})
+ });
+ vm.runInContext(fs.readFileSync('stream.js','utf8'),context);
+ await ready;
+ assert.equal(context.game.rounds.length,12);
+ assert(context.game.rounds.every(r=>r.items[0].img.startsWith('blob:')));
+ assert(calls.some(url=>url.endsWith(bundle.tail+'.bin')));
+ const n=calls.length;
+ // No network access at all while advancing through the prepared rounds.
+ context.fetch=()=>{throw Error('network must not be used')};
+ for(let i=1;i<12;i++){
+  await vm.runInContext('nextRound(token)',context);
+  assert.equal(context.idx,i)
+ }
+ assert.equal(calls.length,n)
 });

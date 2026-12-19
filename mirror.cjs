@@ -72,6 +72,7 @@ async function main(out='_site'){
   fs.mkdirSync(dir,{recursive:true});
   fs.writeFileSync(dir+'/start.bin',start);
   if(rest.length)fs.writeFileSync(dir+'/'+tail+'.bin',rest);
+  fs.writeFileSync(dir+'/ready.json',JSON.stringify({version:published_at,startBytes:start.length,tailBytes:rest.length,tail}));
   console.log('Start and remaining bytes:',start.length,rest.length)
  }
  if(JSON.stringify(rows)!==JSON.stringify(await catalog()))throw Error('Release list changed');

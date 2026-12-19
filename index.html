@@ -648,8 +648,9 @@ function editor(){
  expanded.forEach((open,i)=>{root.children[i].open=open});
  settingsPane.scrollTop=top
 }
-function renderEditor(){let r=game.rounds[selected];$('editor').innerHTML=`<details open><summary>Оформление</summary>${field('Название автомата','title')}${field('Название мешочка','bag')}${field('Цвет автомата','color','color')}<div class="row"><label class="filelabel">Загрузить фон<input type="file" accept="image/*" id="bgfile"></label><button class="small" id="clearbg">Убрать фон</button></div><label class="field">Общая скорость захвата <input type="range" min="0.5" max="2" step="0.25" data-g="speed" value="${game.speed}"></label><label class="field"><input type="checkbox" data-g="shuffle" ${game.shuffle?'checked':''}> Перемешивать игрушки</label></details><details open><summary>Раунды (${game.rounds.length})</summary><div class="roundlist">${game.rounds.map((_,i)=>`<button data-round="${i}" class="${selected===i?'active':''}">${i+1}</button>`).join('')}</div><div class="row"><button class="small" id="addround">+ Раунд</button><button class="small" id="dupround">Дублировать</button><button class="small danger" id="delround" ${game.rounds.length===1?'disabled':''}>Удалить</button></div><label class="field">Задание<input data-r="task" value="${esc(r.task)}" maxlength="300"></label><label class="field">Схема позиции звука<select data-r="pos">${option('none','Без схемы',r.pos)}${option('start','Начало',r.pos)}${option('middle','Середина',r.pos)}${option('end','Конец',r.pos)}</select></label><label class="field">Буква для схемы<input data-r="letter" maxlength="3" value="${esc(r.letter)}"></label></details><details open><summary>Игрушки в раунде (${r.items.length})</summary><div class="muted">Отметь все правильные ответы. Можно загрузить PNG с прозрачным фоном.</div><button type="button" class="small" id="alignToyBottom" title="По нижнему краю выбранной игрушки">Выровнять игрушки по нижнему краю</button>${r.items.map((it,i)=>`<div class="item"><div class="thumb">${pic(it)}</div><div><input type="text" data-i="${i}" data-key="name" value="${esc(it.name)}" placeholder="Название"><div class="row"><label><input type="checkbox" data-i="${i}" data-key="ok" ${it.ok?'checked':''}> Верный ответ</label></div><div class="row"><label class="filelabel">Картинка<input type="file" accept="image/*" data-upload="${i}"></label><button class="small" data-removeimg="${i}">↺</button><button class="small danger" data-delete="${i}" ${r.items.length<=2?'disabled':''}>×</button></div><input type="text" data-i="${i}" data-key="emoji" value="${esc(it.emoji)}" placeholder="Эмодзи" maxlength="12" style="margin-top:5px"></div></div>`).join('')}<button id="additem" class="small" ${r.items.length>=5?'disabled':''}>+ Игрушка</button><p class="muted">В каждом раунде от 2 до 5 игрушек. Если отмечено несколько правильных ответов, нужно поймать их все.</p></details>`;
+function renderEditor(){let r=game.rounds[selected];$('editor').innerHTML=`<details open><summary>Оформление</summary>${field('Название автомата','title')}${field('Название мешочка','bag')}${field('Цвет автомата','color','color')}<div class="row"><label class="filelabel">Загрузить фон<input type="file" accept="image/*" id="bgfile"></label><button class="small" id="clearbg">Убрать фон</button></div><label class="field">Общая скорость захвата <input type="range" min="0.5" max="2" step="0.25" data-g="speed" value="${game.speed}"></label><label class="field"><input type="checkbox" data-g="shuffle" ${game.shuffle?'checked':''}> Перемешивать только по горизонтали (если помещаются)</label></details><details open><summary>Раунды (${game.rounds.length})</summary><div class="roundlist">${game.rounds.map((_,i)=>`<button data-round="${i}" class="${selected===i?'active':''}">${i+1}</button>`).join('')}</div><div class="row"><button class="small" id="addround">+ Раунд</button><button class="small" id="dupround">Дублировать</button><button class="small danger" id="delround" ${game.rounds.length===1?'disabled':''}>Удалить</button></div><label class="field">Задание<input data-r="task" value="${esc(r.task)}" maxlength="300"></label><label class="field">Схема позиции звука<select data-r="pos">${option('none','Без схемы',r.pos)}${option('start','Начало',r.pos)}${option('middle','Середина',r.pos)}${option('end','Конец',r.pos)}</select></label><label class="field">Буква для схемы<input data-r="letter" maxlength="3" value="${esc(r.letter)}"></label></details><details open><summary>Игрушки в раунде (${r.items.length})</summary><div class="muted">Отметь все правильные ответы. Можно загрузить PNG с прозрачным фоном.</div><button type="button" class="small" id="alignToyBottom" title="По нижнему краю выбранной игрушки">Выровнять игрушки по нижнему краю</button><button type="button" class="small primary" id="arrangeToys" title="Подобрать размеры по видимым границам и расставить на общей линии">Аккуратно расставить игрушки</button>${r.items.map((it,i)=>`<div class="item"><div class="thumb">${pic(it)}</div><div><input type="text" data-i="${i}" data-key="name" value="${esc(it.name)}" placeholder="Название"><div class="row"><label><input type="checkbox" data-i="${i}" data-key="ok" ${it.ok?'checked':''}> Верный ответ</label></div><div class="row"><label class="filelabel">Картинка<input type="file" accept="image/*" data-upload="${i}"></label><button class="small" data-removeimg="${i}">↺</button><button class="small danger" data-delete="${i}" ${r.items.length<=2?'disabled':''}>×</button></div><input type="text" data-i="${i}" data-key="emoji" value="${esc(it.emoji)}" placeholder="Эмодзи" maxlength="12" style="margin-top:5px"></div></div>`).join('')}<button id="additem" class="small" ${r.items.length>=5?'disabled':''}>+ Игрушка</button><p class="muted">В каждом раунде от 2 до 5 игрушек. Если отмечено несколько правильных ответов, нужно поймать их все.</p></details>`;
 $('alignToyBottom').onclick=alignToyBottoms;
+$('arrangeToys').onclick=arrangeToys;
 $('editor').querySelectorAll('[data-g],[data-r],[data-key]').forEach(el=>{el.addEventListener('input',()=>{let val=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;if(el.dataset.g)game[el.dataset.g]=val;else if(el.dataset.r)r[el.dataset.r]=val;else r.items[+el.dataset.i][el.dataset.key]=val;changed();start(selected);if(el.dataset.key==='emoji')el.closest('.item').querySelector('.thumb').innerHTML=pic(r.items[+el.dataset.i])})});$('editor').querySelectorAll('[data-round]').forEach(el=>el.onclick=()=>{selected=+el.dataset.round;editor();start(selected)});$('addround').onclick=()=>{if(game.rounds.length>=100)return;game.rounds.push({task:'Найди нужную игрушку',pos:'none',letter:'',items:[{name:'Игрушка 1',emoji:'🎁',img:'',ok:true},{name:'Игрушка 2',emoji:'🧸',img:'',ok:false},{name:'Игрушка 3',emoji:'🚗',img:'',ok:false}]});selected=game.rounds.length-1;refresh()};$('dupround').onclick=()=>{if(game.rounds.length>=100)return;game.rounds.splice(selected+1,0,clone(r));selected++;refresh()};$('delround').onclick=()=>{if(game.rounds.length>1&&confirm('Удалить этот раунд?')){game.rounds.splice(selected,1);selected=Math.min(selected,game.rounds.length-1);refresh()}};$('additem').onclick=()=>{if(r.items.length<5){r.items.push({name:'Новая игрушка',emoji:'🎁',img:'',ok:false});refresh()}};$('editor').querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>{if(r.items.length>2){r.items.splice(+el.dataset.delete,1);refresh()}});$('editor').querySelectorAll('[data-removeimg]').forEach(el=>el.onclick=()=>{r.items[+el.dataset.removeimg].img='';refreshToy(+el.dataset.removeimg)});$('editor').querySelectorAll('[data-upload]').forEach(el=>el.onchange=async()=>{let item=r.items[+el.dataset.upload];try{if(el.files[0]){item.img=await readImage(el.files[0],550);if(game.rounds[selected]===r&&r.items.includes(item))refreshToy(r.items.indexOf(item));else changed()}}catch(e){status('Не удалось открыть картинку: '+e.message)}});$('bgfile').onchange=async e=>{try{if(e.target.files[0]){game.bg=await readImage(e.target.files[0],1600);refresh()}}catch(err){status('Не удалось открыть фон')}};$('clearbg').onclick=()=>{game.bg='';refresh()}}
 function refreshToy(i){refresh();freeX=null;active=slot=i;position();buttons()}
 function refresh(){changed();editor();start(selected)}function readImage(file,max){return new Promise((resolve,reject)=>{let url=URL.createObjectURL(file),im=new Image();im.onload=()=>{try{let s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));c.getContext('2d').drawImage(im,0,0,c.width,c.height);resolve(c.toDataURL('image/webp',.88))}catch(e){reject(e)}finally{URL.revokeObjectURL(url)}};im.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Неподдерживаемый формат'))};im.src=url})}
@@ -663,9 +664,11 @@ function resetPreview(n){
  restoreFonts();gesture=null;atHome=false;$('welcome').classList.add('hide');token++;busy=false;pendingPrize=null;collecting=false;document.querySelectorAll('.flying-prize').forEach(el=>el.remove());drawChute();idx=n;prizes=[];$('finish').classList.add('hide');appearance();loadRound();}function appearance(){$('stage').style.backgroundImage=game.bg?`url("${game.bg}")`:'';$('stage').classList.toggle('custom',!!game.bg);$('machine').style.setProperty('--machine',game.color);$('marquee').textContent='✦ '+game.title.toUpperCase()+' ✦';$('bagtitle').textContent=game.bag;drawLook();if(focused){fields(focused);if(groupOf(focused)==='basket')drawBag()}}function loadRound(){busy=false;found=new Set();let r=game.rounds[idx];
 items=clone(r.items);
 items.forEach((it,i)=>it.original=r.items[i]);
-const positionsX=items.map((it,i)=>it.x??defaultX(i));
-if(play&&game.shuffle)shuffle(positionsX);
-items.forEach((it,i)=>Object.assign(it,geometry(it),{x:positionsX[i],y:it.y??76.5}));
+items.forEach((it,i)=>Object.assign(it,geometry(it),{x:it.x??defaultX(i),y:it.y??76.5}));
+if(play&&game.shuffle){
+ const positions=shuffledCenters(items);
+ items.forEach((it,i)=>it.x=positions[i])
+}
 if(!play&&selected!==idx){selected=idx;editor()}
 pickArt=0;renderSet();chooseX(homeX());
 active=slot;$('task').textContent=r.task||'Поймай игрушку';if(r.pos!=='none'){let schema=document.createElement('div');schema.className='schema';let p=['start','middle','end'].indexOf(r.pos);for(let i=0;i<3;i++){let b=document.createElement('span');b.textContent=i===p?r.letter:'';schema.append(b)}$('task').append(schema)}$('progress').textContent=`Раунд ${idx+1} из ${game.rounds.length}`;message(items.some(i=>i.ok)?'':'missing');$('claw').style.height='38%';clearCarryLayer();closeClaw(false);position();drawToys();drawBag();buttons();editText(currentText)}
@@ -689,15 +692,31 @@ function layout(it){
   const dx=(w*c+h*s/ratio)/2,dy=(h*c+w*s*ratio)/2;
   return {x:clamp(it.x,Math.max(7,dx),87-dx),y:clamp(it.y,Math.max(32,dy+5),99-dy),w,h}
 }
+// Keep each toy's vertical position, scale and angle when shuffling.
+function shuffledCenters(list){
+ const original=list.map(it=>it.x),ratio=windowRatio();
+ for(let attempt=0;attempt<24;attempt++){
+  const positions=shuffle([...original]);
+  const bounds=list.map((it,i)=>{
+   const p=layout({...it,x:positions[i]}),rad=it.angle*Math.PI/180;
+   const c=Math.abs(Math.cos(rad)),sn=Math.abs(Math.sin(rad));
+   return {x:p.x,y:p.y,dx:(p.w*c+p.h*sn/ratio)/2,dy:(p.h*c+p.w*sn*ratio)/2}
+  });
+  if(bounds.some((b,i)=>Math.abs(b.x-positions[i])>1e-5))continue;
+  if(bounds.some((a,i)=>bounds.slice(i+1).some(b=>Math.abs(a.x-b.x)<a.dx+b.dx&&Math.abs(a.y-b.y)<a.dy+b.dy)))continue;
+  return positions
+ }
+ return original
+}
 // Project opaque pixels onto the vertical axis after object-fit:contain and rotation.
-async function toyBottomOffset(it,box){
+async function toyVisualBounds(it,box){
  const p=layout(it),angle=it.angle*Math.PI/180;
  const sin=Math.sin(angle),cos=Math.cos(angle);
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
  let scale;
  if(it.img){
   const img=new Image();img.src=it.img;await img.decode();
-  const k=Math.min(1,2048/Math.max(img.naturalWidth,img.naturalHeight));
+  const k=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight));
   canvas.width=Math.max(1,Math.round(img.naturalWidth*k));
   canvas.height=Math.max(1,Math.round(img.naturalHeight*k));
   ctx.drawImage(img,0,0,canvas.width,canvas.height);
@@ -714,13 +733,57 @@ async function toyBottomOffset(it,box){
   scale=toyFont(it)*stageEl.getBoundingClientRect().width*game.look.machine.scale/100/box.height/em
  }
  const {width:w,height:h}=canvas,pixels=ctx.getImageData(0,0,w,h).data;
- let bottom=-Infinity;
+ let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  if(!pixels[4*(y*w+x)+3])continue;
-  bottom=Math.max(bottom,(x+(sin>0?1:0)-w/2)*sin+(y+(cos>0?1:0)-h/2)*cos)
+  if(pixels[4*(y*w+x)+3]<12)continue;
+  const px=x+.5-w/2,py=y+.5-h/2,xx=px*cos-py*sin,yy=px*sin+py*cos;
+  const margin=(Math.abs(cos)+Math.abs(sin))/2;
+  left=Math.min(left,xx-margin);right=Math.max(right,xx+margin);
+  top=Math.min(top,yy-margin);bottom=Math.max(bottom,yy+margin)
  }
  if(!Number.isFinite(bottom))throw Error('empty');
- return bottom*scale
+ const ratio=box.width/box.height;
+ return {left:left*scale/ratio,right:right*scale/ratio,top:top*scale,bottom:bottom*scale}
+}
+async function toyBottomOffset(it,box){return (await toyVisualBounds(it,box)).bottom}
+async function arrangeToys(){
+ if(play||busy)return;
+ const list=items,button=$('arrangeToys'),box=$('toys').getBoundingClientRect();
+ const before=list.map(it=>[it.img,it.emoji,it.x,it.y,it.scale,it.angle]);
+ button.disabled=true;
+ try{
+  if(!box.width||!box.height)throw Error('Игровое поле не видно');
+  const measures=await Promise.all(list.map(it=>toyVisualBounds({...it,scale:100},box)));
+  if(items!==list||play||busy||!button.isConnected||list.some((it,i)=>[it.img,it.emoji,it.x,it.y,it.scale,it.angle].some((v,j)=>v!==before[i][j])))return;
+  const ratio=box.width/box.height,cell=80/list.length,wr=windowRatio();
+  const candidates=list.map((it,i)=>{
+   const m=measures[i],p=layout({...it,scale:100}),rad=it.angle*Math.PI/180;
+   const width=p.w*Math.abs(Math.cos(rad))+p.h*Math.abs(Math.sin(rad))/wr;
+   const maxScale=Math.max(40,Math.min(180,(cell-1.6)/width*100));
+   const visible=Math.max((m.right-m.left)*ratio,m.bottom-m.top);
+   return {m,maxScale,visible}
+  });
+  const reachable=candidates.map(c=>c.visible*c.maxScale/100).sort((a,b)=>a-b);
+  const target=Math.min(25,cell*ratio*.82,reachable[Math.floor(reachable.length/2)]);
+  const next=candidates.map((c,i)=>{
+   const scale=clamp(Math.round(target/c.visible*100),40,c.maxScale),k=scale/100;
+   const x=7+cell*(i+.5)-(c.m.left+c.m.right)/2*k;
+   return {...list[i],scale,x,y:76.5,offset:c.m.bottom*k}
+  });
+  const min=Math.max(...next.map(it=>layout({...it,y:0}).y+it.offset));
+  const max=Math.min(...next.map(it=>layout({...it,y:100}).y+it.offset));
+  if(min>max)throw Error('Нет общей линии. Уменьшите крупные игрушки.');
+  const bottom=clamp(92,min,max);
+  next.forEach((it,i)=>{
+   const p=layout({...it,y:bottom-it.offset});
+   const patch={x:p.x,y:p.y,scale:it.scale};
+   Object.assign(list[i].original,patch);Object.assign(list[i],patch)
+  });
+  start(selected);changed();
+  status('Игрушки выровнены. Размер и положение можно изменить вручную.')
+ }catch(err){
+  if(items===list)status('Не удалось расставить игрушки: '+err.message)
+ }finally{button.disabled=false}
 }
 async function alignToyBottoms(){
  if(play||busy)return;
@@ -1387,6 +1450,7 @@ function buttons(){
   $("railSettings").disabled=$('rigStack').disabled=busy||play;
   for(const field of $('parts').querySelectorAll('fieldset'))field.disabled=busy||play;
   if($('alignToyBottom'))$('alignToyBottom').disabled=busy||play;
+  if($('arrangeToys'))$('arrangeToys').disabled=busy||play;
   syncTools();artMode();guide();renderText();
   $('left').disabled=busy||!step(-1);
   $('right').disabled=busy||!step(1);
