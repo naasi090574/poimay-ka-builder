@@ -212,8 +212,12 @@ async function duplicateGame(info,title=info.title+' — копия'){
  cloud.schedule();await showGames();$('gameList').scrollTop=0
 }
 async function deleteGame(info){
- if(!confirm('Удалить игру «'+info.title+'» и её публикацию на всех устройствах?'))return;
- await cloud.erase(info);
+ if(!confirm(info.conflict==='deleted'?'Удалить с устройства последнюю копию «'+info.title+'»?':'Удалить игру «'+info.title+'» и её публикацию на всех устройствах?'))return;
+ if(!await cloud.erase(info)){
+  await renderGames();
+  notice('Игра «'+info.title+'» изменилась. Удаление остановлено. Проверь её карточку.');
+  return
+ }
  const remaining=(await allGames()).filter(g=>g.id!==info.id&&(!g.owner||g.owner===cloud.owner()));
  const next=remaining[0]||record('Новая игра');
  const value=remaining.length?validate(await read(dataKey(next.id))):blankGame();
@@ -299,16 +303,23 @@ function gameCard(info){
  button('.actions','Редактировать',()=>editGame(id),'primary');
  button('.actions','Предпросмотр',()=>previewGame(id));
  button('.actions','Дублировать',()=>askGameName(info));
- button('.actions','Удалить',()=>deleteGame(info),'danger');
+ if(!info.conflict)button('.actions','Удалить',()=>deleteGame(info),'danger');
  const state=find('.state');
  const published=info.owner&&info.published;
  if(info.localArchive||!info.owner&&info.published){
   button('.sharing','Открыть локальную версию',()=>window.open(playerURL('local',id),'_blank','noopener'))
  }
  if(info.conflict){
-  state.textContent=info.conflict==='deleted'?'Не найдена в облаке. Местная копия сохранена. ':'Выбери основную версию. Вторая сохранится отдельной игрой. ';
-  button('.sharing','Оставить местную',()=>cloud.resolve(info,true));
-  if(info.conflict!=='deleted')button('.sharing','Загрузить из облака',()=>cloud.resolve(info,false))
+  card.classList.add('needsChoice');
+  if(info.conflict==='deleted'){
+   state.textContent='Игра осталась только на этом устройстве. Вернуть её в личный кабинет или удалить оставшуюся копию?';
+   button('.sharing','Вернуть в личный кабинет',()=>cloud.resolve(info,true),'primary');
+   button('.sharing','Удалить с устройства',()=>deleteGame(info),'danger')
+  }else{
+   state.textContent='На устройстве и в личном кабинете разные версии. В предпросмотре видна игра с устройства. Выбери основную версию. Вторая сохранится отдельной игрой, и её можно будет удалить.';
+   button('.sharing','Основная — с устройства',()=>cloud.resolve(info,true),'primary');
+   button('.sharing','Основная — из кабинета',()=>cloud.resolve(info,false))
+  }
  }else{
   async function publish(withCode){
    if(!cloud.owner()){$('games').close();cloud.account();return}
@@ -321,6 +332,8 @@ function gameCard(info){
   button('.sharing',published?'Обновить публикацию':'Опубликовать',()=>publish(false));
   if(!published)button('.sharing','Опубликовать и получить код',()=>publish(true))
  }
+ if(info.conflict==='deleted')return card;
+ if(info.conflict)state.append(document.createElement('br'));
  if(!info.owner)state.append(cloud.owner()?'На этом устройстве. При публикации игра перейдёт в твой кабинет.':'Для публикации войди в личный кабинет.');
  else state.append(published?'Сохранена для публикации · '+formatDate(published)+' · ':'Не опубликована');
  if(published){
@@ -364,6 +377,7 @@ async function renderGames(background=false){
  $('storageHint').textContent=cloud.owner()?'Черновики видны только тебе. Изменения попадают в открытую игру по кнопке «Обновить публикацию».':'Игры хранятся в этом браузере. Войди в личный кабинет для синхронизации и публикации.';
  const list=$('gameList'),top=list.scrollTop,entries=(await allGames()).filter(g=>(!g.owner||g.owner===cloud.owner())&&(!g.starter||g.id===currentId||g.published||g.conflict||g.base));
  if(!$('games').open)return;
+ entries.sort((a,b)=>Number(!!b.conflict)-Number(!!a.conflict));
  const cards=new Map([...list.children].map(card=>[card.dataset.id,card]));
  const next=entries.map(info=>{
   const old=cards.get(info.id);
@@ -374,9 +388,9 @@ async function renderGames(background=false){
  else{
   // Keep focused inputs mounted while remote cards arrive.
   for(const card of cards.values())if(!next.includes(card))card.remove();
-  next.forEach((card,i)=>{if(!card.isConnected)list.insertBefore(card,list.children[i]||null)})
+  next.forEach((card,i)=>{if(list.children[i]!==card)list.insertBefore(card,list.children[i]||null)})
  }
- list.scrollTop=top
+ list.scrollTop=!background&&entries[0]?.conflict?0:top
 }
 $('preview').onclick=()=>runAction(()=>previewGame(currentId));
 $('myGames').onclick=()=>runAction(showGames);

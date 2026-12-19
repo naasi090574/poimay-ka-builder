@@ -222,11 +222,11 @@ const cloud=(()=>{
     }catch(err){failure=err}
    }
    if(failure)throw failure;
-   display(conflicts?'Проверь версии в «Моих играх» · '+conflicts:'Синхронизировано · '+auth.user.email)
+   display(conflicts?'Открой «Мои игры». Сверху выделены игры, где нужен твой выбор. Всего — '+conflicts:'Синхронизировано · '+auth.user.email)
   })
  }
  async function resolve(info,keepLocal){
-  if(!confirm(keepLocal?'Оставить местную версию основной? Облачную сохраним отдельной игрой.':'Оставить облачную версию основной? Местную сохраним отдельной игрой.'))return;
+  if(info.conflict!=='deleted'&&!confirm(keepLocal?'Оставить местную версию основной? Облачную сохраним отдельной игрой.':'Оставить облачную версию основной? Местную сохраним отдельной игрой.'))return;
   await serial(async()=>{
    const fresh=await read(metaKey(info.id));
    if(!fresh?.conflict||fresh.conflict!==info.conflict||fresh.revision!==info.revision)throw Error('Обнови список игр.');
@@ -276,12 +276,18 @@ const cloud=(()=>{
   })
  }
  async function erase(info){
-  if(!info.owner)return;
-  await serial(async()=>{
+  if(!info.owner)return true;
+  return serial(async()=>{
    const fresh=await read(metaKey(info.id));
-   if(fresh.conflict==='deleted')return;
+   if(!fresh||fresh.owner!==owner()||fresh.revision!==info.revision||fresh.conflict!==info.conflict)return false;
+   if(fresh.conflict==='deleted')return true;
+   if(fresh.conflict)return false;
    const rows=await api('pk_games?id=eq.'+info.id+'&select=id&revision=eq.'+(fresh.base||fresh.revision),'DELETE');
-   if(fresh.base&&!rows.length)throw Error('Синхронизируй библиотеку перед удалением.')
+   if(rows.length)return true;
+   const [remote]=await api('pk_games?select=revision&id=eq.'+info.id);
+   if(!remote)return true;
+   await localMeta(info.id,{conflict:remote.revision,resourceHash:null});
+   return false
   })
  }
  async function migrate(){
