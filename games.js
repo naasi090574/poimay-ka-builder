@@ -92,18 +92,18 @@ async function initialize(){
   await write(store=>store.put(true,'legacy-checked'));
   // Old preview copies are disposable. Published snapshots have a separate key.
   await write(store=>store.delete(IDBKeyRange.bound('preview:','preview:'+(Date.now()-86400000))));
-  editor();start(0);loadLibrary();cloud.background()
+  beginEditHistory(currentId);editor();start(0);loadLibrary();cloud.background()
  }catch(err){
   if(viewing)playerError($('viewerMessage'),viewerParams.has('game')?undefined:err.message);
   else{
-   currentId=null;
+   currentId=null;beginEditHistory(null);
 
    editor();start(0);status('Не удалось открыть библиотеку. Исходный черновик сохранён. Используй экспорт.')
   }
  }finally{document.body.inert=false}
 }
 function activate(id,value){
- currentId=id;game=value;selected=0;dirty=false;
+ currentId=id;game=value;selected=0;dirty=false;beginEditHistory(id);
  if($('games').open)$('games').close();
  editor();start(0);settingsPane.scrollTop=0;status('Игра открыта')
 }
