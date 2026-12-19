@@ -755,13 +755,15 @@ function shuffledCenters(list){
  return original
 }
 
-async function toyVisualBounds(it,box){
+async function toyVisualBounds(it,box,renderedImage){
  const p=layout(it),angle=it.angle*Math.PI/180;
  const sin=Math.sin(angle),cos=Math.cos(angle);
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
  let scale;
  if(it.img){
-  const img=new Image();img.src=it.img;await img.decode();
+  const img=renderedImage||new Image();
+  if(!renderedImage)img.src=it.img;
+  if(!img.complete||!img.naturalWidth)await img.decode();
   const k=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight));
   canvas.width=Math.max(1,Math.round(img.naturalWidth*k));
   canvas.height=Math.max(1,Math.round(img.naturalHeight*k));
@@ -814,10 +816,13 @@ function paintToyShadow(el,i,p){
   const key=[it.angle,items.length,ratio.toFixed(3),windowRatio().toFixed(3)].join(':');
   if(shadow.measureKey!==key){
     shadow.measureKey=key;shadow.measure=null;shadow.hidden=true;
-    toyVisualBounds({...it,scale:100},box).then(m=>{
+    // Read the same image already used by the game instead of decoding a second URL.
+    shadow.pending=toyVisualBounds({...it,scale:100},box,el.querySelector('img')).then(m=>{
       if(!el.isConnected||!shadow.isConnected||shadow.measureKey!==key)return;
       shadow.measure=m;paintToyShadow(el,i,layout(items[i]));
-    }).catch(()=>{});
+    }).catch(err=>{
+      if(shadow.measureKey===key)shadow.dataset.measureError=err.message;
+    });
   }
   const m=shadow.measure;
   if(!m)return;
@@ -1316,6 +1321,7 @@ async function prepareField(){
   }
  }
  await Promise.all([...images.values()].map(img=>img.decode()));
+ await Promise.all([...$('toyShadows').children].map(el=>el.pending));
 }
 
 const imageKeys=new Set(),assets=[];

@@ -46,7 +46,9 @@ const runtime=[
  section('function placeAgain()', 'function previewEnding()').replace('buttons();syncEnding()','buttons()'),
  section('function textValue(id)','const textProp=').replace("$('typePanel').open&&!play&&!busy",'false'),
  'new ResizeObserver(()=>renderText()).observe(stageEl);',
- section('function playerError(', 'async function loadPlayer()',read('games.js')),
+ section('function playerError(', 'async function loadPlayer()',read('games.js'))
+ .replace('await Promise.all([...images.values()].map(img=>img.decode()));',
+ 'await Promise.all([...images.values()].map(img=>img.decode()));\n await Promise.all([...$(\'toyShadows\').children].map(el=>el.pending));'),
  read('stream.js')
 ].join('\n');
 new Function(runtime);
