@@ -33,7 +33,7 @@ function fail(message){
  failure.firstElementChild.textContent=message||'Не удалось загрузить игру. Проверьте подключение к интернету.';
  failure.hidden=false
 }
-const deadline=setTimeout(()=>fail(),30000);
+const deadline=setTimeout(()=>fail(),180000);
 frame.inert=true;
 frame.onerror=()=>fail();
 frame.addEventListener('load',()=>{
@@ -47,13 +47,13 @@ const params=new URLSearchParams(location.search);
 const id=params.get('game');
 if(/^[a-f0-9-]{36}$/i.test(id)){
  // Start the large request alongside the iframe, before its engine is parsed.
- window.firstPack=fetch('published/'+id+'/start.bin',{cache:'no-cache',signal:AbortSignal.timeout(12000)})
+ window.firstPack=fetch('published/'+id+'/start.bin',{cache:'no-cache',signal:AbortSignal.timeout(45000)})
   .then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
 }
 const src=new URL(params.has('game')?'play.html':'index.html',location.href);
 src.searchParams.set('viewer','1');
 for(const key of ['game','local','preview'])if(params.has(key))src.searchParams.set(key,params.get(key));
-src.searchParams.set('v','6');frame.src=src.href;
+src.searchParams.set('v','7');frame.src=src.href;
 let timer;
 function reveal(){
  toggle.classList.remove('quiet');

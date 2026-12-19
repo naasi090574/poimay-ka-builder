@@ -21,8 +21,7 @@ const runtime=[
  section('function resetPreview(n)','// Project opaque')
  .replace('restoreFonts();','').replace('editText(currentText)','renderText()')
  .replace('if(!play&&selected!==idx){selected=idx;editor()}','')
- .replace("if(focused){fields(focused);if(groupOf(focused)==='basket')drawBag()}","")
- .replace('function loadRound(){','function loadRound(){warmRound(idx+1);'),
+ .replace("if(focused){fields(focused);if(groupOf(focused)==='basket')drawBag()}",""),
  section('function ordered()', "  $('pick').innerHTML"),
  '  syncTools()\n}\nfunction syncTools(){for(const el of $(\'toys\').children)paint(el,+el.dataset.toy)}',
  section("let focused=''","function guide()").replace('guide();renderText();keyAlign.sync()','renderText()'),

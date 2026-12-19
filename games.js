@@ -236,6 +236,28 @@ function geniallyCode(id){
  const url=publications.url(id);
  return `<iframe title="Поймай-ка!" src="${url}" style="display:block;width:100%;height:auto;aspect-ratio:16/9;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent" allow="fullscreen" allowfullscreen></iframe>`
 }
+// A cloud save is not the same as a complete static publication.
+async function staticReleaseStatus(id,published){
+ try{
+  const url=new URL('published/'+encodeURIComponent(id)+'/ready.json',location.href);
+  const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(5000)});
+  if(!response.ok)return 'pending';
+  const info=await response.json();
+  if(!Number.isFinite(Date.parse(info.version))||!Number.isSafeInteger(info.startBytes)||info.startBytes<=0||!Number.isSafeInteger(info.tailBytes)||info.tailBytes<0)return 'pending';
+  return Date.parse(info.version)===Number(published)?'ready':'older'
+ }catch{return 'pending'}
+}
+async function copyReadyCode(id,published){
+ const state=await staticReleaseStatus(id,published);
+ if(state==='ready'){await copyPublished(geniallyCode(id));return true}
+ if(state==='older'){
+  if(confirm('Новая версия ещё готовится. Скопировать прежний код? Ссылка останется прежней и обновится после сборки.')){
+   await copyPublished(geniallyCode(id));return true
+  }
+ }
+ notice('Игра сохранена в облаке. Код будет готов после сборки сайта. Позже нажми «Копировать код для Genially».');
+ return false
+}
 function gameCard(info){
  const id=info.id,card=document.createElement('article');
  card.dataset.id=id;card.dataset.state=cardState(info);
@@ -292,20 +314,29 @@ function gameCard(info){
    if(!cloud.owner()){$('games').close();cloud.account();return}
    await publications.publish(id);
    await showGames();
-   if(withCode)await copyPublished(geniallyCode(id));
-   else notice('Опубликовано. Игра доступна всем, у кого есть ссылка.')
+   const fresh=await read(metaKey(id));
+   if(withCode)await copyReadyCode(id,fresh.published);
+   else notice('Игра сохранена в облаке. Готовность сайта показана в карточке.')
   }
   button('.sharing',published?'Обновить публикацию':'Опубликовать',()=>publish(false));
   if(!published)button('.sharing','Опубликовать и получить код',()=>publish(true))
  }
  if(!info.owner)state.append(cloud.owner()?'На этом устройстве. При публикации игра перейдёт в твой кабинет.':'Для публикации войди в личный кабинет.');
- else state.append(published?'Опубликована · '+formatDate(published)+' · ':'Не опубликована');
+ else state.append(published?'Сохранена для публикации · '+formatDate(published)+' · ':'Не опубликована');
  if(published){
   const url=publications.url(id),link=document.createElement('a');
   link.href=url;link.target='_blank';link.rel='noopener';link.textContent='Открыть игру';state.append(link);
   if(!info.conflict)button('.sharing','Снять с публикации',async()=>{await publications.remove(id);await showGames()});
   button('.sharing','Копировать ссылку',()=>copyPublished(url));
-  button('.sharing','Копировать код для Genially',()=>copyPublished(geniallyCode(id)));
+  button('.sharing','Копировать код для Genially',()=>copyReadyCode(id,published));
+  const readiness=document.createElement('span');
+  readiness.textContent=' · Проверяем готовность сайта…';state.append(readiness);
+  const check=async()=>{
+   const result=await staticReleaseStatus(id,published);
+   readiness.textContent=result==='ready'?' · Готова для Genially':result==='older'?' · Прежняя версия работает, новая готовится':' · Ожидается сборка сайта';
+   if(result!=='ready'&&card.isConnected&&$('games').open)setTimeout(()=>{if(card.isConnected&&$('games').open)check()},30000)
+  };
+  check();
   button('.sharing','Создать копию из публикации',async()=>{
    const data=await cloud.publicGame(id);validate(data);
    await write(store=>insert(store,record(info.title+' — публикация',info),data,false));

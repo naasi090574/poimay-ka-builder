@@ -1,9 +1,9 @@
-const imageKeys=new Set(),assets=[],pendingRounds=new Map();
+const imageKeys=new Set(),assets=[];
 const params=new URLSearchParams(location.search),game_id=params.get('game');
 let manifest,source;
 const path='published/'+encodeURIComponent(game_id)+'/';
 const mirrored=new Map();
-let tailRequest,withdrawn=false;
+let withdrawn=false;
 function unpack(bytes,slots,info){
  let offset=0;
  const parts=new Map();
@@ -15,11 +15,16 @@ function unpack(bytes,slots,info){
  if(offset!==bytes.byteLength)throw Error('Incomplete package');
  for(const [i,part] of parts)mirrored.set(i,part)
 }
+async function fetchPackage(url,timeout=45000){
+ const response=await fetch(url,{cache:'no-cache',signal:AbortSignal.timeout(timeout)});
+ if(!response.ok)throw Error('Package HTTP '+response.status);
+ return response.arrayBuffer()
+}
 async function openPack(){
  let pending;
  try{pending=parent.firstPack}catch{}
- const bytes=await (pending||fetch(path+'start.bin',{cache:'no-cache',signal:AbortSignal.timeout(12000)}).then(r=>r.ok?r.arrayBuffer():null));
- if(!bytes)throw Error('No mirror');
+ let bytes=await pending?.catch(()=>null);
+ if(!bytes)bytes=await fetchPackage(path+'start.bin');
  const size=new DataView(bytes).getUint32(0,true);
  const info=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,4,size)));
  if(!/^[a-f0-9]{64}$/.test(info.tail))throw Error('Invalid package');
@@ -27,36 +32,30 @@ async function openPack(){
  return info
 }
 async function loadTail(){
- const response=await fetch(path+manifest.tail+'.bin',{signal:AbortSignal.timeout(10000)});
- if(!response.ok)throw Error('No remaining package');
- const bytes=await response.arrayBuffer();
+ if(!manifest.later?.length)return;
+ const bytes=await fetchPackage(path+manifest.tail+'.bin');
  if(!await matches(bytes,{hash:manifest.tail,bytes:bytes.byteLength}))throw Error('Invalid package');
  unpack(bytes,manifest.later,manifest)
 }
-async function selectRelease(){
- // Check publication changes concurrently. Never wait for the database to show a valid mirror.
- let state,chosen;
- if(params.has('live'))return rpc('pk_play_manifest',{game_id});
- fetch('https://nhruzmshflvowjrnfbvo.supabase.co/rest/v1/pk_releases?select=published_at&id=eq.'+encodeURIComponent(game_id),{
-  headers:{apikey:'sb_publishable_OoXSpxLr2XU3P5EVp2C_yQ_k7B_PMJI'},cache:'no-store',signal:AbortSignal.timeout(5000)
- }).then(async r=>{
-  if(!r.ok)return;
+async function publicationState(){
+ try{
+  const r=await fetch('https://nhruzmshflvowjrnfbvo.supabase.co/rest/v1/pk_releases?select=published_at&id=eq.'+encodeURIComponent(game_id),{
+   headers:{apikey:'sb_publishable_OoXSpxLr2XU3P5EVp2C_yQ_k7B_PMJI'},cache:'no-store',signal:AbortSignal.timeout(2000)
+  });
+  if(!r.ok)return undefined;
   const rows=await r.json();
-  state=rows.length?rows[0].published_at:null;
-  if(state===null){
-   withdrawn=true;
-   playerError($('loadStatus'),'Игра не найдена или снята с публикации. Проверьте ссылку.')
-  }else if(chosen&&Date.parse(state)!==Date.parse(chosen.version)){
-   params.set('live','1');
-   location.replace('play.html?'+params)
-  }
- }).catch(()=>{});
- const info=await openPack().catch(()=>null);
- if(state===null)return null;
- if(info&&(!state||Date.parse(state)===Date.parse(info.version))){
-  chosen=info;
-  return info
- }
+  return rows.length?rows[0].published_at:null
+ }catch{return undefined}
+}
+async function selectRelease(){
+ // Choose one immutable version BEFORE the session. A late server response
+ // must never reload or interrupt a game already running.
+ const [info,state]=await Promise.all([openPack().catch(()=>null),publicationState()]);
+ if(state===null){withdrawn=true;return null}
+ // Keep the currently deployed complete version until the next deployment.
+ // A new cloud snapshot alone is not yet a ready static publication.
+ if(info)return info;
+ // No static package yet: live playback is a startup-only fallback.
  mirrored.clear();
  return rpc('pk_play_manifest',{game_id})
 }
@@ -67,18 +66,16 @@ async function matches(buffer,meta){
  return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')===meta.hash
 }
 async function obtain(order){
- const files=new Map();
- if(manifest.tail&&order.some(i=>!mirrored.has(i))){
-  tailRequest??=loadTail().catch(()=>{tailRequest=null});
-  await tailRequest
- }
- await Promise.all(order.map(async i=>{
-  const bytes=mirrored.get(i);
-  if(bytes&&await matches(bytes,manifest.assets[i]))files.set(i,bytes)
- }));
- if(files.size===order.length)return files;
- const cache=await cachePromise;
+ const files=new Map(),cache=await cachePromise;
  const key=i=>new URL('./assets/'+manifest.assets[i].hash,location.href).href;
+ async function useMirror(){
+  await Promise.all(order.filter(i=>!files.has(i)).map(async i=>{
+   const bytes=mirrored.get(i);
+   if(bytes&&await matches(bytes,manifest.assets[i]))files.set(i,bytes)
+  }))
+ }
+ await useMirror();
+ // Prefer individually verified resources already stored locally.
  if(cache)await Promise.all(order.filter(i=>!files.has(i)).map(async i=>{
   try{
    const hit=await cache.match(key(i));
@@ -87,19 +84,33 @@ async function obtain(order){
    if(await matches(data,manifest.assets[i]))files.set(i,data)
   }catch{}
  }));
- const missing=order.filter(i=>!files.has(i));
- if(!missing.length)return files;
- const request=()=>rpc('pk_play_bytes',{game_id,version_at:manifest.version,slots:missing},true);
- const buffer=await request().catch(request);
- let offset=0;
- await Promise.all(missing.map(async i=>{
-  const meta=manifest.assets[i],data=buffer.slice(offset,offset+meta.bytes);
-  offset+=meta.bytes;
-  if(!await matches(data,meta))throw Error('Asset checksum mismatch');
-  files.set(i,data);
-  if(cache)cache.put(key(i),new Response(data)).catch(()=>{})
- }));
- if(offset!==buffer.byteLength)throw Error('Unexpected asset size');
+ if(manifest.tail&&order.some(i=>!files.has(i))){
+  await loadTail().catch(()=>loadTail()).catch(()=>{});
+  await useMirror()
+ }
+ // Download missing resources in small batches, before exposing the game.
+ // Avoid one potentially huge RPC request for a long game.
+ const missing=order.filter(i=>!files.has(i)),batches=[];
+ let batch=[],size=0;
+ for(const i of missing){
+  const n=manifest.assets[i].bytes;
+  if(batch.length&&size+n>3*1024*1024){batches.push(batch);batch=[];size=0}
+  batch.push(i);size+=n
+ }
+ if(batch.length)batches.push(batch);
+ for(const slots of batches){
+  const request=()=>rpc('pk_play_bytes',{game_id,version_at:manifest.version,slots},true);
+  const buffer=await request().catch(request);
+  let offset=0;
+  for(const i of slots){
+   const meta=manifest.assets[i],data=buffer.slice(offset,offset+meta.bytes);
+   offset+=meta.bytes;
+   if(!await matches(data,meta))throw Error('Asset checksum mismatch');
+   files.set(i,data)
+  }
+  if(offset!==buffer.byteLength)throw Error('Unexpected asset size')
+ }
+ if(cache)for(const [i,data] of files)cache.put(key(i),new Response(data)).catch(()=>{});
  return files
 }
 async function rpc(name,args,binary=false){
@@ -110,10 +121,6 @@ async function rpc(name,args,binary=false){
  });
  if(!response.ok)throw Error('Playback HTTP '+response.status);
  return binary?response.arrayBuffer():response.json()
-}
-function legacy(){
- params.set('viewer','1');
- location.replace('index.html?'+params)
 }
 async function resolveAssets(data){
  const slots=new Set();
@@ -140,38 +147,25 @@ async function resolveAssets(data){
  }
  return JSON.parse(json,(_,v)=>Number.isInteger(v?.pkAsset)?assets[v.pkAsset]:v)
 }
-function warmRound(n){
- if(n>=source.rounds.length||pendingRounds.has(n))return;
- pendingRounds.set(n,resolveAssets(source.rounds[n]).then(round=>{
-  game.rounds[n]=validate({shared:source.shared,rounds:[round]}).rounds[0];
-  return true
- }).catch(()=>false))
-}
 async function nextRound(t){
- const n=idx+1,status=$('loadStatus');
- const timer=setTimeout(()=>{
-  if(t===token){status.textContent='Загружаем следующий раунд…';status.hidden=false}
- },400);
- const ready=await pendingRounds.get(n);
- clearTimeout(timer);
  if(t!==token)return;
- status.hidden=true;
- if(!ready){
-  const retry=document.createElement('button');
-  retry.textContent='Не удалось загрузить раунд. Повторить';
-  retry.onclick=()=>{
-   status.hidden=true;
-   pendingRounds.delete(n);warmRound(n);nextRound(t)
-  };
-  status.replaceChildren(retry);status.hidden=false;
-  return
+ idx++;loadRound()
+}
+async function checkImages(){
+ const urls=[...imageKeys];
+ for(let i=0;i<urls.length;i+=8){
+  await Promise.all(urls.slice(i,i+8).map(async url=>{
+   const image=new Image();image.src=url;await image.decode()
+  }))
  }
- idx=n;loadRound()
 }
 async function boot(){
- manifest=await selectRelease();
+ try{manifest=await selectRelease()}catch(err){
+  params.set('viewer','1');
+  location.replace('index.html?'+params);return
+ }
  if(!manifest){
-  if(!withdrawn)playerError($('loadStatus'),'Игра не найдена или снята с публикации. Проверьте ссылку.');
+  playerError($('loadStatus'),'Игра не найдена или снята с публикации. Проверьте ссылку.');
   return
  }
  source=JSON.parse(manifest.data);
@@ -181,15 +175,19 @@ async function boot(){
  const {rounds,...common}=source;
  for(const a of common.decor||[])if(Number.isInteger(a.img))a.img=common.images?.[a.img];
  delete common.images;
- const first=await resolveAssets({...common,rounds:[rounds[0]]});
- game=validate({...first,rounds:[first.rounds[0],...rounds.slice(1)]});
+ // All rounds, illustrations, decorations and fonts are resolved at once.
+ // After poimay-ready there are no network requests in round navigation.
+ game=validate(await resolveAssets({...common,rounds}));
  document.title=game.title;
+ await checkImages();
  await Promise.allSettled(Object.entries(game.type.fonts).map(([id,f])=>installFont(id,f,false)));
- if(withdrawn)return;
+ mirrored.clear();
  start(0);
  await prepareField();
- if(withdrawn)return;
  document.documentElement.classList.add('loaded');
  parent.postMessage({type:'poimay-ready',title:game.title},location.origin)
 }
-boot().catch(err=>{console.warn(err);if(!withdrawn)legacy()});
+boot().catch(err=>{
+ console.warn('Game startup failed:',err);
+ if(!withdrawn)playerError($('loadStatus'),'Не удалось подготовить все раунды игры. Проверьте соединение и повторите загрузку.')
+});
